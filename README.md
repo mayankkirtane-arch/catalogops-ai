@@ -51,4 +51,10 @@ Phase 2 checks the imported rows against a Google Shopping or Shopify profile, i
 
 Rule references: [Google product data specification](https://support.google.com/merchants/answer/7052112), [Google GTIN formatting](https://support.google.com/merchants/answer/6324461), and [Shopify product CSV documentation](https://help.shopify.com/en/manual/products/import-export/using-csv).
 
-Next milestone: audit dashboard, CSV export, sample report, and evidence-based explanations.
+### Audit and report
+
+Phase 3 adds an audit dashboard with severity and check filters, pagination, evidence-based guidance, and a CSV that exports all findings independently of the filters. On the homepage, open **View printable sample report** and choose **Print or save PDF** for a synthetic client report.
+
+The default review order sorts checks by errors and warnings. For optional AI prioritization in development, copy .env.example to .env.local and set the server-side OpenAI key. **Ask AI to prioritize** then sends only known check codes and counts to the OpenAI Responses API. The app validates the returned codes and displays its own guidance and evidence. Without a key, or if the provider fails, the built-in review order remains available. The endpoint limits calls per server process; keep the key unset on a public deployment until shared rate limits and a usage budget are configured.
+
+Next milestone: public service pages, search content, and an audit inquiry flow.
