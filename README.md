@@ -34,4 +34,4 @@ Client workspaces, read-only integrations, monitoring, and managed fixes follow 
 
 ## Status
 
-Phase 0 started on `phase-0/setup`. Dependency installation, framework checks, and local startup require npm registry access.  The next feature is Phase 1 CSV import.
+Phase 0 started on `phase-0/setup`. Dependency installation, framework checks, and local startup require npm registry access. The next feature is Phase 1 CSV import.
