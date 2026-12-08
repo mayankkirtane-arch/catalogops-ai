@@ -4,7 +4,7 @@ CatalogOps AI will be a public product feed auditor for Shopify merchants and Go
 
 ## Development
 
-Use Node.js 20.9 or later.
+Use Node.js 24 LTS. The tests use Node's built-in TypeScript support.
 
 ```sh
 npm install
@@ -34,4 +34,6 @@ Client workspaces, read-only integrations, monitoring, and managed fixes follow 
 
 ## Status
 
-Phase 0 started on `phase-0/setup`. Dependency installation, framework checks, and local startup require npm registry access. The next feature is Phase 1 CSV import.
+Phase 1 adds CSV import and preview. The homepage accepts a UTF-8 CSV of up to 5 MiB, 20,000 data rows, and 200 columns. Files stay in the browser. Map **Product group or Shopify handle** to group variants under the same product. Without a group, each imported row counts as one product. Use **Try sample catalog** to preview a synthetic Google Shopping feed with two products and three variants.
+
+Next milestone: deterministic validation rules and a larger synthetic test catalog.

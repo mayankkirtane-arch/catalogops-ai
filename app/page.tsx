@@ -1,8 +1,10 @@
+import FeedImport from "./feed-import";
+
 export default function Home() {
   return (
     <main>
       <h1>CatalogOps AI</h1>
-      <p>Project setup</p>
+      <FeedImport />
     </main>
   );
 }
