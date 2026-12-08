@@ -5,11 +5,16 @@ import {
   importCatalog, maxFileBytes, parseFeed, sampleCsv, sampleName, suggestMapping,
   type Feed, type Field, type Mapping,
 } from "./catalog";
+import { validateCatalog } from "./validation";
+import { validationSampleCsv, validationSampleName } from "./validation-sample";
 
 const labels: Record<Field, string> = {
   offerId: "Offer ID",
   productGroup: "Product group or Shopify handle",
   title: "Product title",
+  structuredTitle: "Structured title",
+  description: "Description",
+  structuredDescription: "Structured description",
   sku: "SKU",
   price: "Price",
   currency: "Currency",
@@ -29,6 +34,10 @@ export default function FeedImport() {
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
   const catalog = useMemo(() => source && importCatalog(source.feed, mapping), [source, mapping]);
+  const profile = source?.feed.shopify ? "shopify" : "google";
+  const findings = useMemo(() => catalog ? validateCatalog(catalog.variants, profile) : [], [catalog, profile]);
+  const errors = findings.filter(({ severity }) => severity === "error").length;
+  const affectedRows = new Set(findings.map(({ row }) => row)).size;
 
   async function load(name: string, read: () => Promise<string>) {
     const id = ++request.current;
@@ -71,6 +80,7 @@ export default function FeedImport() {
         }} />
         <div className="actions">
           <button type="button" onClick={() => void load(sampleName, async () => sampleCsv)}>Try sample catalog</button>
+          <button type="button" onClick={() => void load(validationSampleName, async () => validationSampleCsv)}>Try sample with issues</button>
           <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsv)}`} download={sampleName}>Download sample CSV</a>
         </div>
         {loading && <p role="status">Reading CSV…</p>}
@@ -122,6 +132,30 @@ export default function FeedImport() {
                 </table>
               </div>
             ) : <p>No product or variant rows found. Check the feed and mapping.</p>}
+          </section>
+          <section aria-labelledby="validation-heading">
+            <h2 id="validation-heading">Feed checks</h2>
+            <p>{profile === "shopify" ? "Shopify export checks" : "Google Shopping feed checks"}. Results are based on the CSV and its column mapping.</p>
+            <p role="status">{findings.length
+              ? `${errors} errors · ${findings.length - errors} warnings · ${affectedRows} affected CSV rows`
+              : catalog.variants.length ? "No issues found by these checks." : "There are no product or variant rows to check."}</p>
+            {findings.length > 0 && (
+              <div className="table-scroll" tabIndex={0} role="region" aria-label="Feed findings">
+                <table>
+                  <caption>{findings.length > 50 ? `Showing the first 50 of ${findings.length} findings` : "Findings by CSV row"}</caption>
+                  <thead><tr><th>CSV row</th><th>Severity</th><th>Field</th><th>Value in feed</th><th>Finding</th></tr></thead>
+                  <tbody>
+                    {findings.slice(0, 50).map((finding) => (
+                      <tr key={`${finding.row}-${finding.code}`}>
+                        <td>{finding.row}</td><td>{finding.severity === "error" ? "Error" : "Warning"}</td>
+                        <td>{finding.field}</td><td>{finding.value || "Blank"}</td>
+                        <td>{finding.message}{finding.relatedRow !== undefined && ` See CSV row ${finding.relatedRow}.`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </>
       )}

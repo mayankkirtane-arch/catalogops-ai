@@ -6,6 +6,9 @@ const aliases = {
   offerId: ["id", "offer_id", "variant_id"],
   productGroup: ["item_group_id", "handle", "url_handle", "product_handle"],
   title: ["title", "product_title"],
+  structuredTitle: ["structured_title"],
+  description: ["description", "body_(html)", "body_html"],
+  structuredDescription: ["structured_description"],
   sku: ["variant_sku", "sku"],
   price: ["variant_price", "price"],
   currency: ["currency", "currency_code"],
@@ -17,6 +20,11 @@ const aliases = {
   image: ["image_link", "image_src", "image_url", "product_image_url"],
   variantImage: ["variant_image", "variant_image_url"],
 } as const;
+
+const googleVariantFields = new Set([
+  "age_group", "capacity", "color", "count", "flavor", "format", "gender", "material",
+  "pattern", "scent", "size", "size_type", "size_system", "theme", "variant_option",
+]);
 
 export type Field = keyof typeof aliases;
 export type Mapping = Record<Field, number>;
@@ -127,8 +135,15 @@ export function importCatalog(feed: Feed, mapping: Mapping) {
   const imageMetadata = new Set(["image_src", "image_alt_text", "image_position", "image_url", "product_image_url", "image_alt", "image_order"]);
   const imageColumns = headerKeys.flatMap((key, index) => imageMetadata.has(key) || index === mapping.image ? [index] : []);
   const optionColumns = headerKeys.flatMap((key, index) => /^option_?\d_value$/.test(key) ? [index] : []);
+  const dimensionColumns = headerKeys.flatMap((key, index) => (
+    feed.shopify ? optionColumns.includes(index) : googleVariantFields.has(key)
+  ) ? [{ key, index }] : []);
   const products = new Map<string, { title: string; brand: string; image: string }>();
-  const items: ({ row: number; options: string[] } & Record<Field, string>)[] = [];
+  const items: ({
+    row: number;
+    options: string[];
+    dimensions: { key: string; value: string }[];
+  } & Record<Field, string>)[] = [];
   let imageRows = 0;
 
   for (const record of feed.records) {
@@ -149,16 +164,17 @@ export function importCatalog(feed: Feed, mapping: Mapping) {
     product.image ||= item.image;
     products.set(key, product);
     const options = optionColumns.map((index) => record.values[index].trim()).filter(Boolean);
-    items.push({ row: record.row, ...item, options });
+    const dimensions = dimensionColumns.map(({ key, index }) => ({ key, value: record.values[index].trim() }));
+    items.push({ row: record.row, ...item, options, dimensions });
   }
 
   const variants = items.map((item) => {
     const product = products.get(item.productGroup ? `group:${item.productGroup}` : `row:${item.row}`);
     return {
       ...item,
-      title: item.title || product?.title || "",
-      brand: item.brand || product?.brand || "",
-      image: item.variantImage || item.image || product?.image || "",
+      title: item.title || (feed.shopify ? product?.title : "") || "",
+      brand: item.brand || (feed.shopify ? product?.brand : "") || "",
+      image: item.variantImage || item.image || (feed.shopify ? product?.image : "") || "",
     };
   });
   return { products: products.size, variants, imageRows };
@@ -166,8 +182,8 @@ export function importCatalog(feed: Feed, mapping: Mapping) {
 
 export const sampleName = "sample-google-shopping.csv";
 export const sampleCsv = [
-  "id,item_group_id,title,price,availability,brand,gtin,link,image_link",
-  'TRAIL-GRN,TRAIL,"Trail bottle, green",19.00 USD,in_stock,Demo Outfitters,,https://example.com/trail-green,https://example.com/trail-green.jpg',
-  'TRAIL-BLK,TRAIL,"Trail bottle, black",19.00 USD,in_stock,Demo Outfitters,,https://example.com/trail-black,https://example.com/trail-black.jpg',
-  "TOTE,,Everyday tote,14.00 USD,in_stock,Demo Outfitters,,https://example.com/tote,https://example.com/tote.jpg",
+  "id,item_group_id,title,description,price,availability,brand,gtin,link,image_link,color",
+  'TRAIL-GRN,TRAIL,"Trail bottle, green",Reusable bottle,19.00 USD,in_stock,Demo Outfitters,,https://example.com/trail-green,https://example.com/trail-green.jpg,Green',
+  'TRAIL-BLK,TRAIL,"Trail bottle, black",Reusable bottle,19.00 USD,in_stock,Demo Outfitters,,https://example.com/trail-black,https://example.com/trail-black.jpg,Black',
+  "TOTE,,Everyday tote,Cotton tote,14.00 USD,in_stock,Demo Outfitters,,https://example.com/tote,https://example.com/tote.jpg,",
 ].join("\n") + "\n";

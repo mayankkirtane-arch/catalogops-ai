@@ -36,4 +36,19 @@ Client workspaces, read-only integrations, monitoring, and managed fixes follow 
 
 Phase 1 adds CSV import and preview. The homepage accepts a UTF-8 CSV of up to 5 MiB, 20,000 data rows, and 200 columns. Files stay in the browser. Map **Product group or Shopify handle** to group variants under the same product. Without a group, each imported row counts as one product. Use **Try sample catalog** to preview a synthetic Google Shopping feed with two products and three variants.
 
-Next milestone: deterministic validation rules and a larger synthetic test catalog.
+Phase 2 checks the imported rows against a Google Shopping or Shopify profile, inferred from the CSV headers. The rules cover common missing attributes, URLs, availability, price and currency, GTIN check digits, duplicate offer IDs, and inconsistencies within variant groups. Blank GTINs are allowed because the file cannot establish whether an identifier exists. Checks use the CSV only and do not fetch URLs or verify Merchant Center status.
+
+### Validation sample
+
+**Try sample with issues** imports 121 products and 123 variants. Expect 12 errors and 2 warnings across 14 CSV rows. Row numbers include the header.
+
+| CSV rows | Expected findings |
+| --- | --- |
+| 2–5 | Missing title, malformed price, invalid GTIN check digit, duplicate offer ID |
+| 6–9 | Missing currency, invalid availability, malformed product URL, missing image |
+| 10–13 | Missing description, missing offer ID, unknown currency, conflicting currencies |
+| 123–124 | Missing color within the group, duplicate color within the group |
+
+Rule references: [Google product data specification](https://support.google.com/merchants/answer/7052112), [Google GTIN formatting](https://support.google.com/merchants/answer/6324461), and [Shopify product CSV documentation](https://help.shopify.com/en/manual/products/import-export/using-csv).
+
+Next milestone: audit dashboard, CSV export, sample report, and evidence-based explanations.
