@@ -19,7 +19,7 @@ The development server defaults to http://localhost:3000. Phase 0 requires no cr
 
 ## First release
 
-A visitor can upload a CSV or run a synthetic sample, see findings backed by affected rows and field values, download an audit, and request paid help. Report feed-level findings from the data supplied. Live Merchant Center eligibility requires a later integration.
+A visitor can upload a CSV or run a synthetic sample, see findings backed by affected rows and field values, and download an audit. Live Merchant Center eligibility requires a later integration.
 
 | Phase | Deliverable |
 | --- | --- |
@@ -27,7 +27,7 @@ A visitor can upload a CSV or run a synthetic sample, see findings backed by aff
 | 1 | CSV import, sample catalog, attribute mapping and import errors |
 | 2 | Deterministic feed checks, tested against at least 100 synthetic products with documented expected findings |
 | 3 | Audit results, CSV export, sample report and evidence-based explanations |
-| 4 | Public website, search pages and audit inquiry |
+| 4 | Public website, search pages, and self-serve agency checker |
 | 5 | End-to-end verification and approved launch |
 
 Client workspaces, read-only integrations, monitoring, and managed fixes follow the first release.
@@ -57,12 +57,12 @@ Phase 3 adds an audit dashboard with severity and check filters, pagination, evi
 
 The default review order sorts checks by errors and warnings. For optional AI prioritization in development, copy .env.example to .env.local and set the server-side OpenAI key. **Ask AI to prioritize** then sends only known check codes and counts to the OpenAI Responses API. The app validates the returned codes and displays its own guidance and evidence. Without a key, or if the provider fails, the built-in review order remains available. The endpoint limits calls per server process; keep the key unset on a public deployment until shared rate limits and a usage budget are configured.
 
-### Public site and inquiries
+### Public site and agency checker
 
-Phase 4 adds the homepage, free checker, paid audit, white-label agency pilot, and three Merchant Center troubleshooting guides. Set `SITE_URL` to the canonical HTTPS origin before building an approved public release. This enables canonical URLs and the sitemap. Builds without that setting send noindex tags and disallow crawling.
+Phase 4 adds the homepage, free checker, self-serve agency checker, and three Merchant Center troubleshooting guides. Set `SITE_URL` to the canonical HTTPS origin before building an approved public release. This enables canonical URLs and the sitemap. Builds without that setting send noindex tags and disallow crawling.
 
-Configure `AUDIT_INQUIRY_WEBHOOK_URL` with a private HTTPS receiver that records requests or delivers them to the operator before returning 2xx. Optionally authenticate with `AUDIT_INQUIRY_WEBHOOK_TOKEN`. The server sends JSON with `service` (store or agency), `name`, `email`, and `details`. With no receiver, the form reports that delivery is unavailable. No payment is collected. The introductory audit pricing and one-store scope are offer hypotheses.
+On `/agencies`, enter an optional client or store name, check one CSV at a time, and download the labeled report. The uploaded file and label stay in the browser during the check. Download the report before starting another audit or refreshing the page.
 
-Browser conversion events are available on `window.dataLayer`: `feed_scan_completed` (kind and profile) and `audit_inquiry_received` (service). Connect your analytics provider before launch to collect them. The events carry no feed or contact details.
+The browser emits `feed_scan_completed` on `window.dataLayer` with the scan kind and profile. Connect your analytics provider before launch to collect this event. It contains no feed or client details.
 
-Next milestone: end-to-end verification with the configured receiver, Search Console setup, and approved deployment.
+Next milestone: end-to-end verification, Search Console setup, and approved deployment.

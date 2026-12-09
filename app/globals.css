@@ -71,10 +71,6 @@ button:disabled { cursor: default; opacity: .55; }
 .hero-report li span { color: #cadecf; }
 .service-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
 .guide-links { display: flex; gap: .75rem 1.5rem; flex-wrap: wrap; list-style: none; padding: 0; margin-bottom: 0; }
-.inquiry-form { display: grid; gap: .85rem; max-width: 38rem; }
-.inquiry-form input, .inquiry-form textarea { font: inherit; font-weight: 400; box-sizing: border-box; display: block; width: 100%; margin: .35rem 0 0; padding: .55rem; border: 1px solid #879e96; border-radius: .375rem; }
-.inquiry-form button { justify-self: start; }
-.inquiry-form p { margin: 0; }
 @media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
 
 @media print {

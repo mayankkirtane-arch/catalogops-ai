@@ -6,7 +6,7 @@ import { validationSampleCsv } from "./validation-sample";
 import { pageMetadata } from "./site";
 
 export const metadata = pageMetadata("Free Shopify & Google Shopping Feed Checker | CatalogOps AI",
-  "Check a Shopify or Google Shopping product CSV for feed errors. See affected rows, export the findings, or request a human-reviewed audit.", "/");
+  "Check a Shopify or Google Shopping product CSV for feed errors. Review affected rows and export audit reports for your store or clients.", "/");
 
 export default function Home() {
   const feed = parseFeed(validationSampleCsv);
@@ -32,8 +32,8 @@ export default function Home() {
         </div>
       </div>
       <div className="service-grid">
-        <section><h2>Need help finding the source?</h2><p>Request a human review of one store. Get a prioritized report that traces representative feed issues to their likely source and explains how to verify the fix.</p><Link href="/paid-audit">See the paid audit</Link></section>
-        <section><h2>Manage feeds for clients?</h2><p>Get a second set of eyes on a problem feed and a report you can share under your agency’s brand.</p><Link href="/agencies">See the agency pilot</Link></section>
+        <section><h2>Check your store’s feed</h2><p>Find the affected rows, fix the values in your source feed, and check the corrected CSV again.</p><Link href="/feed-checker">Open the feed checker</Link></section>
+        <section><h2>Manage feeds for clients?</h2><p>Run a feed check for each store and label the downloadable report with the client’s name.</p><Link href="/agencies">Open the agency checker</Link></section>
       </div>
       <section><h2>Work through common feed errors</h2><ul className="guide-links">
         <li><Link href="/guides/invalid-gtin">Invalid GTIN</Link></li>

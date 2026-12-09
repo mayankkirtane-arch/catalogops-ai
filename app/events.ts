@@ -1,4 +1,4 @@
-type Event = "feed_scan_completed" | "audit_inquiry_received";
+type Event = "feed_scan_completed";
 
 export function recordEvent(event: Event, attributes: Record<string, string>) {
   const target = window as Window & { dataLayer?: Record<string, string>[] };

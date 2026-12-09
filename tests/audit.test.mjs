@@ -47,6 +47,12 @@ test("a clean feed still exports the summary and outcome", () => {
   assert.equal(row[12], "No findings from the checks run.");
 });
 
+test("an agency export includes the client label with formula escaping", () => {
+  const report = parseFeed(auditCsv({ ...audit, client: "=Client" }));
+  assert.equal(report.headers.at(-1), "Client or store");
+  assert(report.records.every(({ values }) => values.at(-1) === "'=Client"));
+});
+
 test("AI selections must be unique known checks present in the current audit", () => {
   const available = ["missing-price", "duplicate-id", "missing-title", "invalid-gtin"];
   const order = ["duplicate-id", "missing-title", "missing-price"];

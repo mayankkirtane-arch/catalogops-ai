@@ -27,6 +27,7 @@ export type CheckCode = keyof typeof guidance;
 export type CheckSummary = { code: CheckCode; errors: number; warnings: number };
 export type Audit = {
   source: string;
+  client?: string;
   profile: Profile;
   products: number;
   variants: number;
@@ -83,5 +84,9 @@ export function auditCsv(audit: Audit) {
   ]);
   if (!rows.length) rows.push([...prefix, "", "", "", "", "",
     audit.variants ? "No findings from the checks run." : "No product or variant rows checked.", ""]);
+  if (audit.client) {
+    header.push("Client or store");
+    for (const row of rows) row.push(audit.client);
+  }
   return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

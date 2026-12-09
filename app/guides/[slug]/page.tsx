@@ -26,6 +26,6 @@ export default async function Guide({ params }: Props) {
     <section><h2>What to check</h2><ol>{guide.steps.map((step) => <li key={step}>{step}</li>)}</ol><p>{guide.limit}</p>
       <a href={guide.source}>Google Merchant Center documentation</a>
     </section>
-    <div className="actions"><Link className="button-link" href="/feed-checker">Check your CSV</Link><Link href="/paid-audit">Request a human review</Link></div>
+    <div className="actions"><Link className="button-link" href="/feed-checker">Check your CSV</Link></div>
   </main>;
 }

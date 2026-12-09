@@ -29,11 +29,12 @@ const labels: Record<Field, string> = {
   variantImage: "Variant image URL",
 };
 
-export default function FeedImport({ aiEnabled }: { aiEnabled: boolean }) {
+export default function FeedImport({ aiEnabled, agency = false }: { aiEnabled: boolean; agency?: boolean }) {
   const [source, setSource] = useState<{ name: string; feed: Feed }>();
   const [mapping, setMapping] = useState<Mapping>(suggestMapping([]));
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [client, setClient] = useState("");
   const request = useRef(0);
   const catalog = useMemo(() => source && importCatalog(source.feed, mapping), [source, mapping]);
   const profile = source?.feed.shopify ? "shopify" : "google";
@@ -63,6 +64,9 @@ export default function FeedImport({ aiEnabled }: { aiEnabled: boolean }) {
       <p>Import a Shopify product export or Google Shopping CSV. Your file stays in this browser.</p>
       <section aria-labelledby="upload-heading">
         <h2 id="upload-heading">Import a product feed</h2>
+        {agency && <label>Client or store name (optional)
+          <input value={client} maxLength={100} onChange={(event) => setClient(event.target.value)} />
+        </label>}
         <label htmlFor="feed-file">Choose a UTF-8 CSV (up to 5 MB and 20,000 data rows)</label>
         <input id="feed-file" type="file" accept=".csv,text/csv" onChange={(event) => {
           const file = event.currentTarget.files?.[0];
@@ -92,6 +96,7 @@ export default function FeedImport({ aiEnabled }: { aiEnabled: boolean }) {
         <>
           <AuditDashboard key={JSON.stringify(mapping)} aiEnabled={aiEnabled} audit={{
             source: source.name, profile, products: catalog.products, variants: catalog.variants.length, findings,
+            client: agency ? client.trim() : undefined,
           }} />
           <section aria-labelledby="mapping-heading">
             <h2 id="mapping-heading">Column mapping</h2>

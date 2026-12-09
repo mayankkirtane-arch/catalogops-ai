@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { auditCsv, guidance, parsePriority, summarizeFindings, type Audit, type CheckCode } from "./audit";
 import { AuditMetrics, FindingTable } from "./audit-summary";
 
@@ -60,7 +59,7 @@ export default function AuditDashboard({ audit, aiEnabled }: { audit: Audit; aiE
       <div className="audit-heading">
         <div>
           <h2 id="validation-heading">Feed audit</h2>
-          <p className="filename">{audit.source} · {audit.profile === "shopify" ? "Shopify export" : "Google Shopping feed"}</p>
+          <p className="filename">{audit.client ? `${audit.client} · ` : ""}{audit.source} · {audit.profile === "shopify" ? "Shopify export" : "Google Shopping feed"}</p>
         </div>
         <button type="button" onClick={downloadAudit}>Download audit CSV</button>
       </div>
@@ -108,7 +107,6 @@ export default function AuditDashboard({ audit, aiEnabled }: { audit: Audit; aiE
           )}
         </>
       ) : <p role="status">{audit.variants ? "No issues found by these checks." : "There are no product or variant rows to check."}</p>}
-      <p><Link href="/paid-audit">Get a human review of these findings</Link></p>
     </section>
   );
 }

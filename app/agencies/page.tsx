@@ -1,19 +1,15 @@
 import Link from "next/link";
-import InquiryForm from "../inquiry-form";
+import FeedImport from "../feed-import";
 import { pageMetadata } from "../site";
 
-export const metadata = pageMetadata("White-Label Product Feed Audits for Agencies | CatalogOps AI",
-  "Pilot a white-label Shopify and Google Shopping feed audit for one client store.", "/agencies");
+export const metadata = pageMetadata("Self-Serve Product Feed Audits for Agencies | CatalogOps AI",
+  "Check client Shopify and Google Shopping feeds and export labeled audit reports from your browser.", "/agencies");
 
 export default function Agencies() {
-  return <main className="prose marketing">
-    <h1>White-label product feed audits for agencies</h1>
-    <p>Start with one client store. Share a recurring Shopify or Google Shopping issue and get a prioritized report you can deliver under your agency’s brand.</p>
-    <section><h2>How the pilot works</h2><ol>
-      <li>Describe the client’s feed issue and the systems involved.</li>
-      <li>Agree on the audit scope, report branding, and quote.</li>
-      <li>Receive an evidence-backed fix plan and a verification checklist you can share with the client.</li>
-    </ol><Link href="/sample-report">Preview the report format</Link></section>
-    <section><h2>Request an agency pilot</h2><InquiryForm service="agency" /></section>
+  return <main>
+    <h1>Run product feed audits for your clients</h1>
+    <p>Check a client’s feed, review suggested fixes, and export a report to share. After editing the source feed, run the checker again to see which findings cleared.</p>
+    <Link href="/sample-report">View a sample audit report</Link>
+    <FeedImport agency aiEnabled={false} />
   </main>;
 }

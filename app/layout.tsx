@@ -19,7 +19,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Link className="wordmark" href="/">CatalogOps AI</Link>
           <nav aria-label="Main navigation">
             <Link href="/feed-checker">Free checker</Link>
-            <Link href="/paid-audit">Paid audit</Link>
             <Link href="/agencies">For agencies</Link>
             <Link href="/guides">Guides</Link>
           </nav>
@@ -28,7 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <footer className="site-footer">
           <Link href="/">CatalogOps AI</Link>
           <Link href="/sample-report">Sample report</Link>
-          <Link href="/paid-audit">Request an audit</Link>
+          <Link href="/agencies">Agency checker</Link>
         </footer>
       </body>
     </html>
