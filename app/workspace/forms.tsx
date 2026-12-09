@@ -21,6 +21,7 @@ export function WorkspaceForm({ action, label, children }: {
 }
 
 export function SignInForm({ mode = "signin" }: { mode?: "signin" | "signup" }) {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [token, setToken] = useState("");
@@ -55,7 +56,8 @@ export function SignInForm({ mode = "signin" }: { mode?: "signin" | "signup" }) 
     try {
       const response = await authPost("sign-in/email-otp", { email: sentTo, otp: token });
       if (response.ok) {
-        window.location.assign("/workspace");
+        router.replace("/workspace");
+        router.refresh();
         return;
       }
       setResult({ error: true, message: "The code is invalid or expired. Check the code or request a new one." });
@@ -112,3 +114,4 @@ export function SignOutButton() {
   }
   return <WorkspaceForm action={signOut} label="Sign out">{null}</WorkspaceForm>;
 }
+
