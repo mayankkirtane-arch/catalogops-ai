@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
-type Feedback = { message: string; error?: boolean; email?: string; code?: string };
+type Feedback = { message: string; error?: boolean; code?: string };
 const initial: Feedback = { message: "" };
 
 export function WorkspaceForm({ action, label, children }: {
@@ -20,44 +20,75 @@ export function WorkspaceForm({ action, label, children }: {
   </form>;
 }
 
-export function SignInForm() {
-  const router = useRouter();
-  async function sendCode(_: Feedback, form: FormData): Promise<Feedback> {
-    const email = String(form.get("email") ?? "").trim();
-    try {
-      const response = await authPost("email-otp/send-verification-otp", { email, type: "sign-in" });
-      if (response.ok) return { email, message: "Check your email for the sign-in code." };
-    } catch {
-      // The form stays available for retry.
-    }
-    return { error: true, message: "Could not send a sign-in code. Try again shortly." };
-  }
+export function SignInForm({ mode = "signin" }: { mode?: "signin" | "signup" }) {
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [token, setToken] = useState("");
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<Feedback>(initial);
 
-  async function verifyCode(_: Feedback, form: FormData): Promise<Feedback> {
+  async function sendCode(address: string) {
+    setPending(true);
+    setResult(initial);
     try {
-      const response = await authPost("sign-in/email-otp", { email: form.get("email"), otp: form.get("token") });
+      const response = await authPost("email-otp/send-verification-otp", { email: address, type: "sign-in" });
       if (response.ok) {
-        router.refresh();
-        return { message: "Signed in." };
+        setSentTo(address);
+        setToken("");
+        setResult({ message: "Check your inbox for a six-digit code." });
+      } else {
+        setResult({ error: true, message: response.status === 429
+          ? "Too many requests. Wait a minute before requesting another code."
+          : "Could not send a code. Try again shortly." });
       }
     } catch {
-      // The form stays available for retry.
+      setResult({ error: true, message: "Could not reach the sign-in service. Try again." });
+    } finally {
+      setPending(false);
     }
-    return { error: true, message: "The code is invalid or expired. Request a new code." };
   }
 
-  const [result, submit, pending] = useActionState(sendCode, initial);
-  return <>
-    <form className="cloud-form" action={submit}>
-      <label>Work email<input type="email" name="email" required maxLength={254} defaultValue={result.email ?? ""} autoComplete="email" /></label>
-      <button type="submit" disabled={pending}>{pending ? "Sending…" : "Send sign-in code"}</button>
+  async function verifyCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setResult(initial);
+    try {
+      const response = await authPost("sign-in/email-otp", { email: sentTo, otp: token });
+      if (response.ok) {
+        window.location.assign("/workspace");
+        return;
+      }
+      setResult({ error: true, message: "The code is invalid or expired. Check the code or request a new one." });
+    } catch {
+      setResult({ error: true, message: "Could not reach the sign-in service. Try again." });
+    }
+    setPending(false);
+  }
+
+  return sentTo ? (
+    <form className="cloud-form" onSubmit={verifyCode}>
+      <p className="filename">Code sent to <strong>{sentTo}</strong>. It expires in five minutes.</p>
+      <label>Email code<input name="token" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
+        maxLength={6} value={token} onChange={(event) => setToken(event.target.value.replace(/\D/g, ""))} /></label>
+      <button type="submit" disabled={pending || token.length !== 6}>{mode === "signup" ? "Verify and open workspace" : "Verify and sign in"}</button>
+      <div className="actions">
+        <button className="outline-button" type="button" disabled={pending} onClick={() => void sendCode(sentTo)}>Resend code</button>
+        <button className="outline-button" type="button" disabled={pending} onClick={() => {
+          setSentTo(""); setToken(""); setResult(initial);
+        }}>Change email</button>
+      </div>
       {result.message && <p role={result.error ? "alert" : "status"}>{result.message}</p>}
     </form>
-    {result.email && <WorkspaceForm key={result.email} action={verifyCode} label="Verify and sign in">
-      <input type="hidden" name="email" value={result.email} />
-      <label>Email code<input name="token" required inputMode="numeric" autoComplete="one-time-code" maxLength={10} /></label>
-    </WorkspaceForm>}
-  </>;
+  ) : (
+    <form className="cloud-form" onSubmit={(event) => {
+      event.preventDefault(); void sendCode(email.trim());
+    }}>
+      <label>Work email<input type="email" name="email" required maxLength={254} value={email}
+        onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>
+      <button type="submit" disabled={pending}>{pending ? "Sending…" : "Send email code"}</button>
+      {result.message && <p role={result.error ? "alert" : "status"}>{result.message}</p>}
+    </form>
+  );
 }
 
 function authPost(path: string, data: Record<string, unknown>) {

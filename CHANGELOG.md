@@ -12,3 +12,4 @@
 - Add a revision review workspace with background browser processing, matched-offer evidence, and CSV export.
 - Add client projects and durable browser-local audit and revision report history.
 - Add Turso-backed shared agency workspaces, Better Auth email codes, role-based access, and issue assignment with linked revision evidence.
+- Add a dedicated agency signup page with email-code verification.

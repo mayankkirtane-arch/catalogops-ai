@@ -25,7 +25,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const session = await signedInWorkspace();
   if (!session) return <main className="prose workspace">
     <header className="workspace-banner"><h1>Sign in to your agency</h1><p>Use the work email associated with your agency or invitation.</p></header>
-    <section><SignInForm /></section><Link href="/clients">Use browser-only projects</Link>
+    <section><SignInForm /><p>New to CatalogOps? <Link href="/signup">Create an account</Link></p></section><Link href="/clients">Use browser-only projects</Link>
   </main>;
 
   const { user, data } = session;
