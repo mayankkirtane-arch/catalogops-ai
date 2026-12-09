@@ -10,3 +10,4 @@
 - Add public service and guide pages, search metadata, a configurable inquiry workflow, and browser conversion events.
 - Replace audit inquiries with a self-serve agency checker and client-labeled CSV exports.
 - Add a revision review workspace with background browser processing, matched-offer evidence, and CSV export.
+- Add client projects and durable browser-local audit and revision report history.

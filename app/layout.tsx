@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Link className="wordmark" href="/">CatalogOps AI</Link>
           <nav aria-label="Main navigation">
             <Link href="/feed-checker">Free checker</Link>
-            <Link href="/agencies">Agency workspace</Link>
+            <Link href="/clients">Agency workspace</Link>
             <Link href="/compare">Verify revisions</Link>
             <Link href="/guides">Guides</Link>
           </nav>

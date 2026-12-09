@@ -85,7 +85,7 @@ export default function FeedImport({ aiEnabled, agency = false }: { aiEnabled: b
       </section>
       {source && catalog && (
         <>
-          <AuditDashboard key={JSON.stringify(mapping)} aiEnabled={aiEnabled} audit={{
+          <AuditDashboard key={JSON.stringify(mapping)} aiEnabled={aiEnabled} allowSave={agency} audit={{
             source: source.name, profile, products: catalog.products, variants: catalog.variants.length, findings,
             client: agency ? client.trim() : undefined,
           }} />

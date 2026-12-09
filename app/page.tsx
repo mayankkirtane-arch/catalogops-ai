@@ -32,7 +32,7 @@ export default function Home() {
         </div>
       </div>
       <div className="service-grid">
-        <section><h2>Check your store’s feed</h2><p>Find the affected rows, fix the values in your source feed, and check the corrected CSV again.</p><Link href="/feed-checker">Open the feed checker</Link></section>
+        <section><h2>Organize audits by client</h2><p>Save feed audits and revision reviews under a store’s project in your browser, then grab a copy to share.</p><Link href="/clients">Open the agency workspace</Link></section>
         <section><h2>Verify a revised feed</h2><p>Compare two exports. See cleared issues, new findings, and offers that dropped out of the feed.</p><Link href="/compare">Open revision review</Link></section>
       </div>
       <section><h2>Work through common feed errors</h2><ul className="guide-links">

@@ -7,9 +7,9 @@ export const metadata = pageMetadata("Self-Serve Product Feed Audits for Agencie
 
 export default function Agencies() {
   return <main className="workspace">
-    <div className="workspace-nav" aria-label="Audit tools">
-      <Link href="/agencies" aria-current="page">Feed audit</Link><Link href="/compare">Verify revisions</Link>
-    </div>
+    <nav className="workspace-nav" aria-label="Agency tools">
+      <Link href="/clients">Clients</Link><Link href="/agencies" aria-current="page">Feed audit</Link><Link href="/compare">Verify revisions</Link>
+    </nav>
     <header className="workspace-banner">
       <h1>Agency feed audit</h1>
       <p>Check a client’s feed, review the affected rows, and download a report to share.</p>

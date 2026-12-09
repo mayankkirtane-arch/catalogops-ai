@@ -7,6 +7,7 @@ import { readCsvFile } from "../catalog";
 import type { compareSnapshots, Outcome } from "../comparison";
 import { baselineSample, revisionSample } from "../comparison-sample";
 import { downloadCsv } from "../download";
+import SaveReport from "../save-report";
 
 type Result = ReturnType<typeof compareSnapshots>;
 type Side = "baseline" | "revision";
@@ -77,16 +78,19 @@ export default function ComparisonWorkspace() {
     void compare(sample);
   }
 
-  function exportReview() {
-    if (!result) return;
-    downloadCsv("catalogops-revision-review.csv", encodeCsv([
-      ["Baseline file", "Revised file", "Outcome", "Offer", "Baseline row", "Revised row", "Check", "Baseline value", "Revised value", "Evidence"],
-      ...result.evidence.map((item) => [
-        files.baseline?.name ?? "", files.revision?.name ?? "", labels[item.outcome], item.offer,
+  function reviewCsv(review: Result, client = "") {
+    const prefix = [client, files.baseline?.name ?? "", files.revision?.name ?? "", review.matched, review.revisedErrors];
+    const rows = review.evidence.map((item) => [
+        ...prefix, labels[item.outcome], item.offer,
         item.beforeRow ?? "", item.afterRow ?? "", (item.after ?? item.before)?.field ?? "",
         item.beforeValue ?? "", item.afterValue ?? "", item.note ?? (item.after ?? item.before)?.message ?? "",
-      ]),
-    ]));
+    ]);
+    if (!rows.length) rows.push([...prefix, "No findings to compare", "", "", "", "", "", "", ""]);
+    return encodeCsv([
+      ["Client or store", "Baseline file", "Revised file", "Matched offers", "Revised errors", "Outcome", "Offer",
+        "Baseline row", "Revised row", "Check", "Baseline value", "Revised value", "Evidence"],
+      ...rows,
+    ]);
   }
 
   const matches = result?.evidence.filter((item) => filter === "all" || item.outcome === filter) ?? [];
@@ -111,7 +115,7 @@ export default function ComparisonWorkspace() {
     </section>
     {result && <section className="workspace-card">
       <div className="audit-heading"><div><h2>Revision review</h2><p>{result.matched.toLocaleString()} offers matched across both files.</p></div>
-        <button type="button" onClick={exportReview} disabled={!result.evidence.length}>Export review CSV</button></div>
+        <button type="button" onClick={() => downloadCsv("catalogops-revision-review.csv", reviewCsv(result))}>Export review CSV</button></div>
       <p className={`review-notice ${result.revisedErrors || result.counts.unmatched || result.counts.removed ? "review-attention" : ""}`} role="status">
         {result.revisedErrors ? `Review required. The revised feed has ${result.revisedErrors} validation errors, including ${result.revisionErrors} new errors on matched offers and ${result.newOfferErrors} errors on added offers.`
           : "The revised feed has no errors from these CSV checks."}
@@ -119,6 +123,15 @@ export default function ComparisonWorkspace() {
       </p>
       <dl className="audit-metrics comparison-metrics">{Object.entries(labels).map(([key, label]) =>
         <div key={key}><dt>{label}</dt><dd>{result.counts[key as Outcome].toLocaleString()}</dd></div>)}</dl>
+      <SaveReport build={(client) => ({
+        kind: "revision", source: [files.baseline?.name, files.revision?.name].join(" → "),
+        metrics: [
+          { label: "Matched", value: result.matched },
+          { label: "Cleared", value: result.counts.cleared },
+          { label: "New findings", value: result.counts.introduced },
+        ],
+        csv: reviewCsv(result, client.name),
+      })} />
       <p className="muted">Only uniquely matched offers can count as cleared. Live Merchant Center status requires a separate check.</p>
       <label className="compare-filter">Show
         <select value={filter} onChange={(event) => { setFilter(event.target.value as Outcome | "all"); setPage(1); }}>

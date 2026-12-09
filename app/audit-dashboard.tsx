@@ -4,10 +4,11 @@ import { useMemo, useState } from "react";
 import { auditCsv, guidance, parsePriority, summarizeFindings, type Audit, type CheckCode } from "./audit";
 import { AuditMetrics, FindingTable } from "./audit-summary";
 import { downloadCsv } from "./download";
+import SaveReport from "./save-report";
 
 const pageSize = 20;
 
-export default function AuditDashboard({ audit, aiEnabled }: { audit: Audit; aiEnabled: boolean }) {
+export default function AuditDashboard({ audit, aiEnabled, allowSave }: { audit: Audit; aiEnabled: boolean; allowSave?: boolean }) {
   const [severity, setSeverity] = useState("all");
   const [check, setCheck] = useState("all");
   const [page, setPage] = useState(1);
@@ -58,6 +59,15 @@ export default function AuditDashboard({ audit, aiEnabled }: { audit: Audit; aiE
         <button type="button" onClick={downloadAudit}>Download audit CSV</button>
       </div>
       <AuditMetrics products={audit.products} variants={audit.variants} {...summary} />
+      {allowSave && <SaveReport build={(client) => ({
+        kind: "audit", source: audit.source,
+        metrics: [
+          { label: "Variants", value: audit.variants },
+          { label: "Errors", value: summary.errors },
+          { label: "Warnings", value: summary.warnings },
+        ],
+        csv: auditCsv({ ...audit, client: client.name }),
+      })} />}
       <p>These checks use the uploaded CSV. Live listing status and landing pages were not checked.</p>
       {audit.findings.length ? (
         <>

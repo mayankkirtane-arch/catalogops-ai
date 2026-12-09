@@ -72,3 +72,7 @@ Next milestone: end-to-end verification, Search Console setup, and approved depl
 Open `/compare` and choose two exports of the same type. The revision review uses a browser worker to validate both files and match Google offers by ID or Shopify variants by handle and option values (falling back to SKU within the handle). Ambiguous, unidentified, and removed rows are reported separately from cleared findings. Use the sample comparison to see one cleared GTIN finding, one new price error, one remaining issue, one added offer, and one removed offer.
 
 Both CSV workflows process uploaded data locally. Concurrent visitors do not submit feed-validation jobs to a shared server. Hosting capacity should be verified against the deployed site before publishing a production capacity claim.
+
+### Client projects
+
+Open `/clients`, create one project per store, and start an audit or revision review from that project. Use **Save report** to add the result to report history. The workspace saves summary counts and the downloadable CSV in IndexedDB; it does not keep the original uploaded files. Reports stay in that browser and site origin across refreshes. Export copies before clearing site data or switching devices.

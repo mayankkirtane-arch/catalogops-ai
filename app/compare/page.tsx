@@ -7,9 +7,9 @@ export const metadata = pageMetadata("Verify Product Feed Fixes | CatalogOps AI"
 
 export default function ComparePage() {
   return <main className="workspace">
-    <div className="workspace-nav" aria-label="Audit tools">
-      <Link href="/agencies">Feed audit</Link><Link href="/compare" aria-current="page">Verify revisions</Link>
-    </div>
+    <nav className="workspace-nav" aria-label="Agency tools">
+      <Link href="/clients">Clients</Link><Link href="/agencies">Feed audit</Link><Link href="/compare" aria-current="page">Verify revisions</Link>
+    </nav>
     <header className="workspace-banner">
       <h1>Verify feed revisions</h1>
       <p>Compare a baseline and revised CSV to confirm which issues cleared and catch new ones. Both files stay in your browser.</p>
