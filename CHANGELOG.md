@@ -7,3 +7,4 @@
 - Add browser-local CSV import, a downloadable sample, editable column mapping, and a normalized variant preview.
 - Add deterministic Google Shopping and Shopify feed checks, CSV row evidence, and a synthetic catalog with 14 documented findings.
 - Add a filterable audit dashboard, spreadsheet-safe findings export, a printable sample report, and optional AI prioritization backed by the detected issue counts.
+- Add public service and guide pages, search metadata, a configurable inquiry workflow, and browser conversion events.

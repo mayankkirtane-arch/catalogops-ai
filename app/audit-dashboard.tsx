@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { auditCsv, guidance, parsePriority, summarizeFindings, type Audit, type CheckCode } from "./audit";
 import { AuditMetrics, FindingTable } from "./audit-summary";
 
 const pageSize = 20;
 
-export default function AuditDashboard({ audit }: { audit: Audit }) {
+export default function AuditDashboard({ audit, aiEnabled }: { audit: Audit; aiEnabled: boolean }) {
   const [severity, setSeverity] = useState("all");
   const [check, setCheck] = useState("all");
   const [page, setPage] = useState(1);
@@ -77,8 +78,10 @@ export default function AuditDashboard({ audit }: { audit: Audit }) {
                 </li>
               ))}
             </ol>
-            <button type="button" onClick={requestPriorities} disabled={ai?.busy}>Ask AI to prioritize</button>
-            <p className="muted">This sends check codes and counts to the configured AI provider.</p>
+            {aiEnabled && <>
+              <button type="button" onClick={requestPriorities} disabled={ai?.busy}>Ask AI to prioritize</button>
+              <p className="muted">This sends check codes and counts to the configured AI provider.</p>
+            </>}
             {ai && <p role="status">{ai.message}</p>}
           </div>
           <div className="audit-filters">
@@ -105,6 +108,7 @@ export default function AuditDashboard({ audit }: { audit: Audit }) {
           )}
         </>
       ) : <p role="status">{audit.variants ? "No issues found by these checks." : "There are no product or variant rows to check."}</p>}
+      <p><Link href="/paid-audit">Get a human review of these findings</Link></p>
     </section>
   );
 }

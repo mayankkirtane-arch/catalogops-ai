@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { importCatalog, parseFeed, suggestMapping } from "../catalog";
 import { AuditMetrics, FindingTable } from "../audit-summary";
@@ -6,11 +5,10 @@ import { summarizeFindings } from "../audit";
 import { validateCatalog } from "../validation";
 import { validationSampleCsv, validationSampleName } from "../validation-sample";
 import PrintButton from "./print-button";
+import { pageMetadata } from "../site";
 
-export const metadata: Metadata = {
-  title: "Sample feed audit | CatalogOps AI",
-  description: "A sample Google Shopping feed audit using synthetic product data.",
-};
+export const metadata = pageMetadata("Sample Feed Audit | CatalogOps AI",
+  "A sample Google Shopping feed audit using synthetic product data.", "/sample-report");
 
 export default function SampleReport() {
   const feed = parseFeed(validationSampleCsv);
@@ -22,7 +20,7 @@ export default function SampleReport() {
     <main className="sample-report">
       <div className="actions report-controls">
         <PrintButton />
-        <Link href="/">Back to feed importer</Link>
+        <Link href="/feed-checker">Back to feed checker</Link>
       </div>
       <header>
         <p className="report-brand">CatalogOps AI</p>

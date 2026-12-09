@@ -8,6 +8,7 @@ import {
 import { validateCatalog } from "./validation";
 import { validationSampleCsv, validationSampleName } from "./validation-sample";
 import AuditDashboard from "./audit-dashboard";
+import { recordEvent } from "./events";
 
 const labels: Record<Field, string> = {
   offerId: "Offer ID",
@@ -28,7 +29,7 @@ const labels: Record<Field, string> = {
   variantImage: "Variant image URL",
 };
 
-export default function FeedImport() {
+export default function FeedImport({ aiEnabled }: { aiEnabled: boolean }) {
   const [source, setSource] = useState<{ name: string; feed: Feed }>();
   const [mapping, setMapping] = useState<Mapping>(suggestMapping([]));
   const [error, setError] = useState("");
@@ -38,7 +39,7 @@ export default function FeedImport() {
   const profile = source?.feed.shopify ? "shopify" : "google";
   const findings = useMemo(() => catalog ? validateCatalog(catalog.variants, profile) : [], [catalog, profile]);
 
-  async function load(name: string, read: () => Promise<string>) {
+  async function load(name: string, read: () => Promise<string>, kind: "upload" | "sample" = "sample") {
     const id = ++request.current;
     setLoading(true);
     setError("");
@@ -49,6 +50,7 @@ export default function FeedImport() {
       const feed = parseFeed(text);
       setMapping(suggestMapping(feed.headers));
       setSource({ name, feed });
+      recordEvent("feed_scan_completed", { kind, profile: feed.shopify ? "shopify" : "google" });
     } catch (failure) {
       if (request.current === id) setError(failure instanceof Error ? failure.message : "Unable to read the CSV.");
     } finally {
@@ -75,7 +77,7 @@ export default function FeedImport() {
             } catch {
               throw new Error("Save the file as UTF-8 CSV and try again.");
             }
-          });
+          }, "upload");
         }} />
         <div className="actions">
           <button type="button" onClick={() => void load(sampleName, async () => sampleCsv)}>Try sample catalog</button>
@@ -88,7 +90,7 @@ export default function FeedImport() {
       </section>
       {source && catalog && (
         <>
-          <AuditDashboard key={JSON.stringify(mapping)} audit={{
+          <AuditDashboard key={JSON.stringify(mapping)} aiEnabled={aiEnabled} audit={{
             source: source.name, profile, products: catalog.products, variants: catalog.variants.length, findings,
           }} />
           <section aria-labelledby="mapping-heading">

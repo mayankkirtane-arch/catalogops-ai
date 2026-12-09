@@ -34,7 +34,7 @@ Client workspaces, read-only integrations, monitoring, and managed fixes follow 
 
 ## Status
 
-Phase 1 adds CSV import and preview. The homepage accepts a UTF-8 CSV of up to 5 MiB, 20,000 data rows, and 200 columns. Files stay in the browser. Map **Product group or Shopify handle** to group variants under the same product. Without a group, each imported row counts as one product. Use **Try sample catalog** to preview a synthetic Google Shopping feed with two products and three variants.
+Phase 1 adds CSV import and preview. The free checker at `/feed-checker` accepts a UTF-8 CSV of up to 5 MiB, 20,000 data rows, and 200 columns. Files stay in the browser. Map **Product group or Shopify handle** to group variants under the same product. Without a group, each imported row counts as one product. Use **Try sample catalog** to preview a synthetic Google Shopping feed with two products and three variants.
 
 Phase 2 checks the imported rows against a Google Shopping or Shopify profile, inferred from the CSV headers. The rules cover common missing attributes, URLs, availability, price and currency, GTIN check digits, duplicate offer IDs, and inconsistencies within variant groups. Blank GTINs are allowed because the file cannot establish whether an identifier exists. Checks use the CSV only and do not fetch URLs or verify Merchant Center status.
 
@@ -57,4 +57,12 @@ Phase 3 adds an audit dashboard with severity and check filters, pagination, evi
 
 The default review order sorts checks by errors and warnings. For optional AI prioritization in development, copy .env.example to .env.local and set the server-side OpenAI key. **Ask AI to prioritize** then sends only known check codes and counts to the OpenAI Responses API. The app validates the returned codes and displays its own guidance and evidence. Without a key, or if the provider fails, the built-in review order remains available. The endpoint limits calls per server process; keep the key unset on a public deployment until shared rate limits and a usage budget are configured.
 
-Next milestone: public service pages, search content, and an audit inquiry flow.
+### Public site and inquiries
+
+Phase 4 adds the homepage, free checker, paid audit, white-label agency pilot, and three Merchant Center troubleshooting guides. Set `SITE_URL` to the canonical HTTPS origin before building an approved public release. This enables canonical URLs and the sitemap. Builds without that setting send noindex tags and disallow crawling.
+
+Configure `AUDIT_INQUIRY_WEBHOOK_URL` with a private HTTPS receiver that records requests or delivers them to the operator before returning 2xx. Optionally authenticate with `AUDIT_INQUIRY_WEBHOOK_TOKEN`. The server sends JSON with `service` (store or agency), `name`, `email`, and `details`. With no receiver, the form reports that delivery is unavailable. No payment is collected. The introductory audit pricing and one-store scope are offer hypotheses.
+
+Browser conversion events are available on `window.dataLayer`: `feed_scan_completed` (kind and profile) and `audit_inquiry_received` (service). Connect your analytics provider before launch to collect them. The events carry no feed or contact details.
+
+Next milestone: end-to-end verification with the configured receiver, Search Console setup, and approved deployment.
