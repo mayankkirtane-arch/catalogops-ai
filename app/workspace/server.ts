@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { getSessionCookie } from "better-auth/cookies";
 import nodemailer from "nodemailer";
 import { connectTurso, createWorkspaceAuth } from "./auth";
 import { cloudConfig } from "./config";
@@ -33,9 +34,11 @@ export function cloudServer() {
 }
 
 export async function signedInWorkspace() {
+  const requestHeaders = await headers();
+  if (!getSessionCookie(requestHeaders)) return null;
   const cloud = cloudServer();
   if (!cloud) return null;
-  const session = await cloud.auth.api.getSession({ headers: await headers() });
+  const session = await cloud.auth.api.getSession({ headers: requestHeaders });
   if (!session?.user.emailVerified) return null;
   return { user: session.user, data: workspaceData(cloud.db, session.user) };
 }
