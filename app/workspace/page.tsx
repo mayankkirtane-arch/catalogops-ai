@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cloudClient } from "./server";
-import { SignInForm, WorkspaceForm } from "./forms";
-import { acceptInvite, addIssue, changeMember, createAgency, createCloudClient, inviteTeammate, signOut, updateIssue } from "./actions";
+import { cloudServer, signedInWorkspace } from "./server";
+import { SignInForm, SignOutButton, WorkspaceForm } from "./forms";
+import { acceptInvite, addIssue, changeMember, createAgency, createCloudClient, inviteTeammate, updateIssue } from "./actions";
 
 export const metadata: Metadata = { title: "Shared agency workspace | CatalogOps AI", robots: { index: false, follow: false } };
 
 type TeamMember = { user_id: string; email: string; role: string };
-type StoredReport = { id: string; kind: string; source: string; metrics: unknown; created_at: string };
 
 function Assignee({ team, selected }: { team: TeamMember[]; selected?: string | null }) {
   return <label>Assignee<select name="assignee" defaultValue={selected ?? ""}>
@@ -17,50 +16,34 @@ function Assignee({ team, selected }: { team: TeamMember[]; selected?: string | 
 }
 
 export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ agency?: string; client?: string }> }) {
-  const supabase = await cloudClient();
   const query = await searchParams;
-  if (!supabase) return <main className="workspace">
+  if (!cloudServer()) return <main className="workspace">
     <header className="workspace-banner"><h1>Shared agency workspace</h1><p>Cloud workspaces are unavailable on this installation.</p></header>
     <section><Link href="/clients">Open browser-only client projects</Link></section>
   </main>;
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return <main className="prose workspace">
+  const session = await signedInWorkspace();
+  if (!session) return <main className="prose workspace">
     <header className="workspace-banner"><h1>Sign in to your agency</h1><p>Use the work email associated with your agency or invitation.</p></header>
     <section><SignInForm /></section><Link href="/clients">Use browser-only projects</Link>
   </main>;
 
-  const [agencyList, memberships] = await Promise.all([
-    supabase.from("co_agencies").select("id,name").order("name"),
-    supabase.from("co_members").select("agency_id,role").eq("user_id", user.id),
-  ]);
-  const agencies = agencyList.data ?? [];
+  const { user, data } = session;
+  const agencies = await data.agencies();
   const agency = agencies.find(({ id }) => id === query.agency) ?? agencies[0];
-  const role = memberships.data?.find(({ agency_id }) => agency_id === agency?.id)?.role;
+  const role = agency?.role;
   const canWrite = role === "owner" || role === "editor";
-  const [clientList, memberList] = agency ? await Promise.all([
-    supabase.from("co_clients").select("id,name").eq("agency_id", agency.id).order("name").limit(100),
-    supabase.rpc("co_team", { target_agency: agency.id }),
-  ]) : [];
-  const clients = clientList?.data ?? [];
-  const team: TeamMember[] = memberList?.data ?? [];
+  const [clients, team] = agency ? await Promise.all([data.clients(agency.id), data.team(agency.id)]) : [[], []];
   const selected = clients.find(({ id }) => id === query.client) ?? clients[0];
-  const [reportList, issueList] = agency && selected ? await Promise.all([
-    supabase.from("co_reports").select("id,kind,source,metrics,created_at").eq("agency_id", agency.id).eq("client_id", selected.id)
-      .order("created_at", { ascending: false }).limit(50),
-    supabase.from("co_issues").select("id,title,assignee_id,status,resolution_report_id").eq("agency_id", agency.id)
-      .eq("client_id", selected.id).order("created_at", { ascending: false }).limit(50),
-  ]) : [];
-  const reports: StoredReport[] = reportList?.data ?? [];
-  const issues = issueList?.data ?? [];
+  const [reports, issues] = agency && selected ? await Promise.all([
+    data.reports(agency.id, selected.id), data.issues(agency.id, selected.id),
+  ]) : [[], []];
 
   return <main className="workspace">
     <header className="workspace-banner">
       <h1>Shared agency workspace</h1>
-      <div className="actions"><p>{user.email}</p><form action={signOut}><button type="submit">Sign out</button></form><Link href="/clients">Browser-only projects</Link></div>
+      <div className="actions"><p>{user.email}</p><SignOutButton /><Link href="/clients">Browser-only projects</Link></div>
     </header>
-    {(agencyList.error || memberships.error || clientList?.error || memberList?.error || reportList?.error || issueList?.error) &&
-      <p role="alert">Some workspace data could not be loaded. Refresh or check the database connection.</p>}
     <div className="client-workspace">
       <section className="workspace-card">
         <h2>Agencies</h2>

@@ -11,4 +11,4 @@
 - Replace audit inquiries with a self-serve agency checker and client-labeled CSV exports.
 - Add a revision review workspace with background browser processing, matched-offer evidence, and CSV export.
 - Add client projects and durable browser-local audit and revision report history.
-- Add Supabase email sign-in, agency roles and invitations, shared report storage, and issue assignment with linked revision evidence.
+- Add Turso-backed shared agency workspaces, Better Auth email codes, role-based access, and issue assignment with linked revision evidence.

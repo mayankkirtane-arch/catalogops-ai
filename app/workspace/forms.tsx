@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import { sendCode, verifyCode } from "./actions";
+import { useRouter } from "next/navigation";
 
 type Feedback = { message: string; error?: boolean; email?: string; code?: string };
 const initial: Feedback = { message: "" };
@@ -21,6 +21,31 @@ export function WorkspaceForm({ action, label, children }: {
 }
 
 export function SignInForm() {
+  const router = useRouter();
+  async function sendCode(_: Feedback, form: FormData): Promise<Feedback> {
+    const email = String(form.get("email") ?? "").trim();
+    try {
+      const response = await authPost("email-otp/send-verification-otp", { email, type: "sign-in" });
+      if (response.ok) return { email, message: "Check your email for the sign-in code." };
+    } catch {
+      // The form stays available for retry.
+    }
+    return { error: true, message: "Could not send a sign-in code. Try again shortly." };
+  }
+
+  async function verifyCode(_: Feedback, form: FormData): Promise<Feedback> {
+    try {
+      const response = await authPost("sign-in/email-otp", { email: form.get("email"), otp: form.get("token") });
+      if (response.ok) {
+        router.refresh();
+        return { message: "Signed in." };
+      }
+    } catch {
+      // The form stays available for retry.
+    }
+    return { error: true, message: "The code is invalid or expired. Request a new code." };
+  }
+
   const [result, submit, pending] = useActionState(sendCode, initial);
   return <>
     <form className="cloud-form" action={submit}>
@@ -33,4 +58,26 @@ export function SignInForm() {
       <label>Email code<input name="token" required inputMode="numeric" autoComplete="one-time-code" maxLength={10} /></label>
     </WorkspaceForm>}
   </>;
+}
+
+function authPost(path: string, data: Record<string, unknown>) {
+  return fetch("/api/auth/" + path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+  });
+}
+
+export function SignOutButton() {
+  const router = useRouter();
+  async function signOut(): Promise<Feedback> {
+    try {
+      if ((await authPost("sign-out", {})).ok) {
+        router.refresh();
+        return { message: "Signed out." };
+      }
+    } catch {
+      // Leave the sign-out action available for retry.
+    }
+    return { error: true, message: "Could not sign out. Try again." };
+  }
+  return <WorkspaceForm action={signOut} label="Sign out">{null}</WorkspaceForm>;
 }
