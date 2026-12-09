@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import {
-  importCatalog, maxFileBytes, parseFeed, sampleCsv, sampleName, suggestMapping,
+  importCatalog, parseFeed, readCsvFile, sampleCsv, sampleName, suggestMapping,
   type Feed, type Field, type Mapping,
 } from "./catalog";
 import { validateCatalog } from "./validation";
@@ -72,16 +72,7 @@ export default function FeedImport({ aiEnabled, agency = false }: { aiEnabled: b
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
           if (!file) return;
-          void load(file.name, async () => {
-            if (!/\.csv$/i.test(file.name)) throw new Error("Choose a file with the .csv extension.");
-            if (file.size > maxFileBytes) throw new Error("Choose a CSV no larger than 5 MB.");
-            const bytes = await file.arrayBuffer();
-            try {
-              return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-            } catch {
-              throw new Error("Save the file as UTF-8 CSV and try again.");
-            }
-          }, "upload");
+          void load(file.name, () => readCsvFile(file), "upload");
         }} />
         <div className="actions">
           <button type="button" onClick={() => void load(sampleName, async () => sampleCsv)}>Try sample catalog</button>
@@ -98,8 +89,8 @@ export default function FeedImport({ aiEnabled, agency = false }: { aiEnabled: b
             source: source.name, profile, products: catalog.products, variants: catalog.variants.length, findings,
             client: agency ? client.trim() : undefined,
           }} />
-          <section aria-labelledby="mapping-heading">
-            <h2 id="mapping-heading">Column mapping</h2>
+          <details className="workspace-details">
+            <summary>Review column mapping</summary>
             <p className="filename">{source.name}</p>
             <div className="mapping">
               {(Object.keys(labels) as Field[]).map((field) => (
@@ -117,9 +108,9 @@ export default function FeedImport({ aiEnabled, agency = false }: { aiEnabled: b
                 </label>
               ))}
             </div>
-          </section>
-          <section aria-labelledby="preview-heading">
-            <h2 id="preview-heading">Catalog preview</h2>
+          </details>
+          <details className="workspace-details">
+            <summary>Preview imported catalog</summary>
             <p role="status">
               {catalog.products.toLocaleString()} products · {catalog.variants.length.toLocaleString()} variants
               {catalog.imageRows > 0 && ` · ${catalog.imageRows.toLocaleString()} image-only rows skipped`}
@@ -142,7 +133,7 @@ export default function FeedImport({ aiEnabled, agency = false }: { aiEnabled: b
                 </table>
               </div>
             ) : <p>No product or variant rows found. Check the feed and mapping.</p>}
-          </section>
+          </details>
         </>
       )}
     </>

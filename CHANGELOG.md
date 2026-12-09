@@ -9,3 +9,4 @@
 - Add a filterable audit dashboard, spreadsheet-safe findings export, a printable sample report, and optional AI prioritization backed by the detected issue counts.
 - Add public service and guide pages, search metadata, a configurable inquiry workflow, and browser conversion events.
 - Replace audit inquiries with a self-serve agency checker and client-labeled CSV exports.
+- Add a revision review workspace with background browser processing, matched-offer evidence, and CSV export.

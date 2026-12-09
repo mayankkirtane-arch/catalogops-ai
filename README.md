@@ -66,3 +66,9 @@ On `/agencies`, enter an optional client or store name, check one CSV at a time,
 The browser emits `feed_scan_completed` on `window.dataLayer` with the scan kind and profile. Connect your analytics provider before launch to collect this event. It contains no feed or client details.
 
 Next milestone: end-to-end verification, Search Console setup, and approved deployment.
+
+### Verify revisions
+
+Open `/compare` and choose two exports of the same type. The revision review uses a browser worker to validate both files and match Google offers by ID or Shopify variants by handle and option values (falling back to SKU within the handle). Ambiguous, unidentified, and removed rows are reported separately from cleared findings. Use the sample comparison to see one cleared GTIN finding, one new price error, one remaining issue, one added offer, and one removed offer.
+
+Both CSV workflows process uploaded data locally. Concurrent visitors do not submit feed-validation jobs to a shared server. Hosting capacity should be verified against the deployed site before publishing a production capacity claim.

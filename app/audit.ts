@@ -71,6 +71,10 @@ function csvCell(value: string | number) {
   return `"${escaped.replaceAll('"', '""')}"`;
 }
 
+export function encodeCsv(rows: (string | number)[][]) {
+  return rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
 export function auditCsv(audit: Audit) {
   const { errors, warnings, affectedRows } = summarizeFindings(audit.findings);
   const header = [
@@ -88,5 +92,5 @@ export function auditCsv(audit: Audit) {
     header.push("Client or store");
     for (const row of rows) row.push(audit.client);
   }
-  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return encodeCsv([header, ...rows]);
 }

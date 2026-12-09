@@ -18,8 +18,8 @@ export default function Home() {
       <div className="hero">
         <div>
           <p className="eyebrow">Shopify & Google Shopping</p>
-          <h1>Find product feed errors before you send the next update.</h1>
-          <p>Check your CSV for duplicate IDs, invalid prices, and missing product information. See the exact rows to fix and download the results.</p>
+          <h1>Find product feed errors. Verify your fixes.</h1>
+          <p>Audit a Shopify or Google Shopping CSV, then compare the revised feed to see what cleared and what needs another look.</p>
           <div className="actions"><Link className="button-link" href="/feed-checker">Run a free feed check</Link><Link href="/sample-report">View sample report</Link></div>
           <p className="muted">No signup. Your CSV is processed in your browser.</p>
         </div>
@@ -33,7 +33,7 @@ export default function Home() {
       </div>
       <div className="service-grid">
         <section><h2>Check your store’s feed</h2><p>Find the affected rows, fix the values in your source feed, and check the corrected CSV again.</p><Link href="/feed-checker">Open the feed checker</Link></section>
-        <section><h2>Manage feeds for clients?</h2><p>Run a feed check for each store and label the downloadable report with the client’s name.</p><Link href="/agencies">Open the agency checker</Link></section>
+        <section><h2>Verify a revised feed</h2><p>Compare two exports. See cleared issues, new findings, and offers that dropped out of the feed.</p><Link href="/compare">Open revision review</Link></section>
       </div>
       <section><h2>Work through common feed errors</h2><ul className="guide-links">
         <li><Link href="/guides/invalid-gtin">Invalid GTIN</Link></li>

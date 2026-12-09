@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { auditCsv, guidance, parsePriority, summarizeFindings, type Audit, type CheckCode } from "./audit";
 import { AuditMetrics, FindingTable } from "./audit-summary";
+import { downloadCsv } from "./download";
 
 const pageSize = 20;
 
@@ -23,14 +24,7 @@ export default function AuditDashboard({ audit, aiEnabled }: { audit: Audit; aiE
     : summary.groups.slice(0, 3);
 
   function downloadAudit() {
-    const url = URL.createObjectURL(new Blob(["\uFEFF", auditCsv(audit)], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "catalogops-audit.csv";
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCsv("catalogops-audit.csv", auditCsv(audit));
   }
 
   async function requestPriorities() {

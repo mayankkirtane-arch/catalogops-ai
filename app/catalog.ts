@@ -2,6 +2,17 @@ export const maxFileBytes = 5 * 1024 * 1024;
 export const maxRows = 20_000;
 const maxColumns = 200;
 
+export async function readCsvFile(file: File) {
+  if (!/\.csv$/i.test(file.name)) throw new Error("Choose a file with the .csv extension.");
+  if (file.size > maxFileBytes) throw new Error("Choose a CSV no larger than 5 MB.");
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("Save the file as UTF-8 CSV and try again.");
+  }
+}
+
 const aliases = {
   offerId: ["id", "offer_id", "variant_id"],
   productGroup: ["item_group_id", "handle", "url_handle", "product_handle"],
