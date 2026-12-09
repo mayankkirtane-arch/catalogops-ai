@@ -20,13 +20,42 @@ export function WorkspaceForm({ action, label, children }: {
   </form>;
 }
 
-export function SignInForm({ mode = "signin" }: { mode?: "signin" | "signup" }) {
+export function SignInForm({ mode = "signin", canEmail, canGoogle }: {
+  mode?: "signin" | "signup"; canEmail: boolean; canGoogle: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
+  const [googleError, setGoogleError] = useState("");
   const [result, setResult] = useState<Feedback>(initial);
+
+  async function continueWithGoogle() {
+    setGooglePending(true);
+    setGoogleError("");
+    try {
+      const response = await authPost("sign-in/social", {
+        provider: "google",
+        callbackURL: "/workspace",
+        errorCallbackURL: mode === "signup" ? "/signup?google=error" : "/workspace?google=error",
+        disableRedirect: true,
+      });
+      if (response.ok) {
+        const payload: { url?: string } = await response.json();
+        const destination = new URL(payload.url ?? "");
+        if (destination.origin === "https://accounts.google.com" && !destination.username && !destination.password) {
+          window.location.assign(destination.href);
+          return;
+        }
+      }
+    } catch {
+      // Keep email and retry options available.
+    }
+    setGoogleError("Could not connect to Google. Try again.");
+    setGooglePending(false);
+  }
 
   async function sendCode(address: string) {
     setPending(true);
@@ -67,7 +96,7 @@ export function SignInForm({ mode = "signin" }: { mode?: "signin" | "signup" }) 
     setPending(false);
   }
 
-  return sentTo ? (
+  const emailForm = sentTo ? (
     <form className="cloud-form" onSubmit={verifyCode}>
       <p className="filename">Code sent to <strong>{sentTo}</strong>. It expires in five minutes.</p>
       <label>Email code<input name="token" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
@@ -87,10 +116,18 @@ export function SignInForm({ mode = "signin" }: { mode?: "signin" | "signup" }) 
     }}>
       <label>Work email<input type="email" name="email" required maxLength={254} value={email}
         onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>
-      <button type="submit" disabled={pending}>{pending ? "Sending…" : "Send email code"}</button>
+      <button type="submit" disabled={pending || googlePending}>{pending ? "Sending…" : "Send email code"}</button>
       {result.message && <p role={result.error ? "alert" : "status"}>{result.message}</p>}
     </form>
   );
+  return <>
+    {canGoogle && !sentTo && <div className="auth-provider">
+      <button type="button" className="outline-button" disabled={pending || googlePending}
+        onClick={() => void continueWithGoogle()}>{googlePending ? "Connecting to Google…" : "Continue with Google"}</button>
+      {googleError && <p role="alert">{googleError}</p>}
+    </div>}
+    {canEmail && emailForm}
+  </>;
 }
 
 function authPost(path: string, data: Record<string, unknown>) {

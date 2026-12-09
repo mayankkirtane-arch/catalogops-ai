@@ -5,6 +5,33 @@ import { getMigrations } from "better-auth/db/migration";
 import { connectTurso, createWorkspaceAuth } from "../app/workspace/auth.ts";
 import { workspaceData } from "../app/workspace/data.ts";
 
+test("Google signup generates an OAuth redirect with state and PKCE", async (t) => {
+  const db = connectTurso("file::memory:");
+  t.after(() => db.close());
+  const baseURL = "http://localhost:3000";
+  const clientId = "test-google-client.apps.googleusercontent.com";
+  const auth = createWorkspaceAuth(db, {
+    baseURL,
+    secret: "fixture-secret-123456789abcdef0123456789abcdef",
+    google: { clientId, clientSecret: "synthetic-google-secret" },
+  });
+  const { runMigrations } = await getMigrations(auth.options);
+  await runMigrations();
+  const response = await auth.handler(new Request(baseURL + "/api/auth/sign-in/social", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: baseURL, "x-forwarded-for": "198.51.100.10" },
+    body: JSON.stringify({ provider: "google", callbackURL: "/workspace", disableRedirect: true }),
+  }));
+  assert.equal(response.status, 200);
+  const destination = new URL((await response.json()).url);
+  assert.equal(destination.origin, "https://accounts.google.com");
+  assert.equal(destination.searchParams.get("client_id"), clientId);
+  assert.equal(destination.searchParams.get("redirect_uri"), baseURL + "/api/auth/callback/google");
+  assert.equal(destination.searchParams.get("code_challenge_method"), "S256");
+  assert.ok(destination.searchParams.get("code_challenge"));
+  assert.ok(destination.searchParams.get("state"));
+});
+
 test("Turso workspace signs users in and isolates agency data and write roles", async (t) => {
   const db = connectTurso("file::memory:");
   t.after(() => db.close());

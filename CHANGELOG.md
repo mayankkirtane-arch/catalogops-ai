@@ -13,3 +13,4 @@
 - Add client projects and durable browser-local audit and revision report history.
 - Add Turso-backed shared agency workspaces, Better Auth email codes, role-based access, and issue assignment with linked revision evidence.
 - Add a dedicated agency signup page with email-code verification.
+- Add Google OAuth on signup and sign-in alongside email codes.

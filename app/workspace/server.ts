@@ -13,21 +13,23 @@ export function cloudServer() {
   if (!config) return null;
   if (server) return server;
   const db = connectTurso(config.url, config.token);
-  const mailer = nodemailer.createTransport({
-    host: config.mail.hostname,
-    port: Number(config.mail.port || (config.mail.protocol === "smtps:" ? 465 : 587)),
-    secure: config.mail.protocol === "smtps:",
+  const mail = config.mail?.url;
+  const mailer = mail ? nodemailer.createTransport({
+    host: mail.hostname,
+    port: Number(mail.port || (mail.protocol === "smtps:" ? 465 : 587)),
+    secure: mail.protocol === "smtps:",
     requireTLS: true,
-    auth: config.mail.username ? {
-      user: decodeURIComponent(config.mail.username), pass: decodeURIComponent(config.mail.password),
+    auth: mail.username ? {
+      user: decodeURIComponent(mail.username), pass: decodeURIComponent(mail.password),
     } : undefined,
-  });
+  }) : undefined;
   const auth = createWorkspaceAuth(db, {
     baseURL: config.baseURL, secret: config.secret,
-    sendCode: async (to, otp) => {
-      await mailer.sendMail({ from: config.sender, to, subject: "Your CatalogOps sign-in code",
+    google: config.google,
+    sendCode: mailer ? async (to, otp) => {
+      await mailer.sendMail({ from: config.mail?.sender, to, subject: "Your CatalogOps sign-in code",
         text: `Your CatalogOps sign-in code is ${otp}. It expires in five minutes.` });
-    },
+    } : undefined,
   });
   server = { db, auth };
   return server;

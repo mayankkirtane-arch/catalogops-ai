@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cloudServer, signedInWorkspace } from "./server";
+import { signedInWorkspace } from "./server";
+import { cloudConfig } from "./config";
 import { SignInForm, SignOutButton, WorkspaceForm } from "./forms";
 import { acceptInvite, addIssue, changeMember, createAgency, createCloudClient, inviteTeammate, updateIssue } from "./actions";
 
@@ -15,9 +16,10 @@ function Assignee({ team, selected }: { team: TeamMember[]; selected?: string | 
   </select></label>;
 }
 
-export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ agency?: string; client?: string }> }) {
+export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ agency?: string; client?: string; google?: string }> }) {
   const query = await searchParams;
-  if (!cloudServer()) return <main className="workspace">
+  const config = cloudConfig();
+  if (!config) return <main className="workspace">
     <header className="workspace-banner"><h1>Shared agency workspace</h1><p>Cloud workspaces are unavailable on this installation.</p></header>
     <section><Link href="/clients">Open browser-only client projects</Link></section>
   </main>;
@@ -25,7 +27,11 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const session = await signedInWorkspace();
   if (!session) return <main className="prose workspace">
     <header className="workspace-banner"><h1>Sign in to your agency</h1><p>Use the work email associated with your agency or invitation.</p></header>
-    <section><SignInForm /><p>New to CatalogOps? <Link href="/signup">Create an account</Link></p></section><Link href="/clients">Use browser-only projects</Link>
+    <section>
+      {query.google === "error" && <p role="alert">Google sign-in wasn’t completed. Try again.</p>}
+      <SignInForm canEmail={Boolean(config.mail)} canGoogle={Boolean(config.google)} />
+      <p>New to CatalogOps? <Link href="/signup">Create an account</Link></p>
+    </section><Link href="/clients">Use browser-only projects</Link>
   </main>;
 
   const { user, data } = session;

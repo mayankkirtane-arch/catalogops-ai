@@ -56,6 +56,8 @@ button:disabled { cursor: default; opacity: .55; }
 .signup-benefits li { border-top: 1px solid #3a6254; padding: .75rem 0; }
 .signup-benefits span { display: block; margin-top: .3rem; }
 .signup-card { margin-top: 0; }
+.auth-provider { margin-block: .8rem 1rem; }
+.auth-provider button { width: 100%; max-width: 28rem; }
 @media (max-width: 720px) { .signup-page { grid-template-columns: 1fr; } }
 .wordmark { font-weight: 800; letter-spacing: -.03em; font-size: 1.2rem; }
 .skip-link { position: absolute; transform: translateY(-200%); background: white; padding: .6rem; z-index: 1; }

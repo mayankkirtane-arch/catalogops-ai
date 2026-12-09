@@ -1,11 +1,17 @@
 import { cloudServer } from "../../../workspace/server";
+import { cloudConfig } from "../../../workspace/config";
 
 async function handle(request: Request) {
   const cloud = cloudServer();
-  if (!cloud) return Response.json({ error: "Shared workspaces are unavailable." }, { status: 503 });
+  const config = cloudConfig();
+  if (!cloud || !config) return Response.json({ error: "Shared workspaces are unavailable." }, { status: 503 });
   const path = new URL(request.url).pathname;
   // Expose only the authentication operations used by this workspace.
-  if (!["/api/auth/email-otp/send-verification-otp", "/api/auth/sign-in/email-otp", "/api/auth/sign-out"].includes(path)) {
+  const email = request.method === "POST" && config.mail
+    && ["/api/auth/email-otp/send-verification-otp", "/api/auth/sign-in/email-otp"].includes(path);
+  const google = config.google && ((request.method === "POST" && path === "/api/auth/sign-in/social")
+    || (request.method === "GET" && path === "/api/auth/callback/google"));
+  if (!email && !google && !(request.method === "POST" && path === "/api/auth/sign-out")) {
     return Response.json({ error: "Not found." }, { status: 404 });
   }
   const upstream = await cloud.auth.handler(request);
@@ -14,4 +20,4 @@ async function handle(request: Request) {
   return response;
 }
 
-export { handle as POST };
+export { handle as GET, handle as POST };

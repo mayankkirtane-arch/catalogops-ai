@@ -13,9 +13,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function SignupPage() {
-  const configured = Boolean(cloudConfig());
-  if (configured && await signedInWorkspace()) redirect("/workspace");
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  const config = cloudConfig();
+  const query = await searchParams;
+  if (config && await signedInWorkspace()) redirect("/workspace");
   return <main className="signup-page">
     <div className="signup-benefits">
       <h1>Create your agency account</h1>
@@ -27,8 +28,9 @@ export default async function SignupPage() {
       </ul>
     </div>
     <section className="signup-card" aria-labelledby="signup-heading">
-      <h2 id="signup-heading">Get started with your work email</h2>
-      {configured ? <SignInForm mode="signup" /> : <>
+      <h2 id="signup-heading">Get started</h2>
+      {query.google === "error" && <p role="alert">Google sign-in wasn’t completed. Try again.</p>}
+      {config ? <SignInForm mode="signup" canEmail={Boolean(config.mail)} canGoogle={Boolean(config.google)} /> : <>
         <p>Team signup is currently unavailable on this installation.</p>
         <Link className="button-link" href="/clients">Use browser-only projects</Link>
       </>}
