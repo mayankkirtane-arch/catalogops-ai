@@ -112,6 +112,14 @@ button:disabled { cursor: default; opacity: .55; }
 .report-history dt { font-size: .85rem; }
 .save-panel { padding: .85rem 0; margin-top: .75rem; border-block: 1px solid #d5e1dc; }
 .save-panel .actions { align-items: end; }
+.cloud-form { display: grid; gap: .6rem; max-width: 28rem; margin-block: .8rem 1rem; }
+.cloud-form input:not([type="hidden"]) { width: 100%; box-sizing: border-box; margin-bottom: 0; border: 1px solid #879e96; border-radius: .375rem; padding: .5rem; }
+.cloud-form button { justify-self: start; }
+.client-list a { display: block; padding: .55rem .85rem; border-radius: .45rem; text-decoration: none; }
+.client-list a[aria-current="page"] { background: #deece6; color: #124335; font-weight: 700; }
+.cloud-reports, .cloud-issues { list-style: none; padding: 0; }
+.cloud-reports li { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.cloud-reports li, .cloud-issues li { border-top: 1px solid #d5e1dc; padding: .85rem 0; }
 @media (max-width: 720px) { .client-workspace { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
 

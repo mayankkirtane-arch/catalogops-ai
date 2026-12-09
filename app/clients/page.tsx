@@ -13,6 +13,7 @@ export default function ClientsPage() {
     <header className="workspace-banner">
       <h1>Client projects</h1>
       <p>Keep each store’s audit history together. Reports are saved in this browser. Download copies for your team or before clearing site data.</p>
+      <div className="actions"><Link href="/workspace">Open shared agency workspace</Link></div>
     </header>
     <ClientWorkspace />
   </main>;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import FeedImport from "../feed-import";
 import { pageMetadata } from "../site";
+import { cloudConfig } from "../workspace/config";
 
 export const metadata = pageMetadata("Self-Serve Product Feed Audits for Agencies | CatalogOps AI",
   "Check client Shopify and Google Shopping feeds and export labeled audit reports from your browser.", "/agencies");
@@ -15,6 +16,6 @@ export default function Agencies() {
       <p>Check a client’s feed, review the affected rows, and download a report to share.</p>
       <div className="actions"><Link href="/compare">Verify a revised feed</Link><Link href="/sample-report">View sample report</Link></div>
     </header>
-    <FeedImport agency aiEnabled={false} />
+    <FeedImport agency aiEnabled={false} cloudEnabled={Boolean(cloudConfig())} />
   </main>;
 }

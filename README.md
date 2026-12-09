@@ -76,3 +76,11 @@ Both CSV workflows process uploaded data locally. Concurrent visitors do not sub
 ### Client projects
 
 Open `/clients`, create one project per store, and start an audit or revision review from that project. Use **Save report** to add the result to report history. The workspace saves summary counts and the downloadable CSV in IndexedDB; it does not keep the original uploaded files. Reports stay in that browser and site origin across refreshes. Export copies before clearing site data or switching devices.
+
+### Shared agency workspace
+
+Set up a dedicated Supabase project for CatalogOps and apply `supabase/migrations/202612090001_shared_workspace.sql` once. Enable email sign-in and confirmations. Include the `{{ .Token }}` variable in both the Confirm signup and Magic Link email templates so new and returning users receive a code. Configure an email sender that can reach your users. Put the project URL and its publishable key in `.env.local` as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then restart development or rebuild the deployment. No service-role key is used.
+
+In `/workspace`, confirm your email, create an agency, and add a client. Owners can issue a seven-day, single-use invitation code bound to a verified teammate email, change teammate roles, and revoke access. Editors can create clients, save reports, and update issues. Viewers can read and download agency reports. All data access goes through database row policies.
+
+Run a new audit or comparison and choose **Save to shared workspace** to upload the generated findings CSV (up to 2 MiB) and its summary. The original feed file stays on your device. Browser-only history remains separate. Set an issue to **Resolved** after reviewing the result and selecting a shared revision review from the same client.

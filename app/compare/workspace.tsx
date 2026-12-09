@@ -8,6 +8,8 @@ import type { compareSnapshots, Outcome } from "../comparison";
 import { baselineSample, revisionSample } from "../comparison-sample";
 import { downloadCsv } from "../download";
 import SaveReport from "../save-report";
+import CloudSave from "../workspace/cloud-save";
+import type { ReportDraft } from "../client-storage";
 
 type Result = ReturnType<typeof compareSnapshots>;
 type Side = "baseline" | "revision";
@@ -17,7 +19,7 @@ const labels = {
   added: "Added offers", removed: "Removed offers", unmatched: "Unmatched rows",
 } satisfies Record<Outcome, string>;
 
-export default function ComparisonWorkspace() {
+export default function ComparisonWorkspace({ cloudEnabled }: { cloudEnabled: boolean }) {
   const [files, setFiles] = useState<Partial<Record<Side, Input>>>({});
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState("");
@@ -93,6 +95,18 @@ export default function ComparisonWorkspace() {
     ]);
   }
 
+  function buildReport(review: Result, client: { name: string }): ReportDraft {
+    return {
+      kind: "revision", source: [files.baseline?.name, files.revision?.name].join(" → "),
+      metrics: [
+        { label: "Matched", value: review.matched },
+        { label: "Cleared", value: review.counts.cleared },
+        { label: "New findings", value: review.counts.introduced },
+      ],
+      csv: reviewCsv(review, client.name),
+    };
+  }
+
   const matches = result?.evidence.filter((item) => filter === "all" || item.outcome === filter) ?? [];
   const limit = 30;
   const pages = Math.ceil(matches.length / limit);
@@ -123,15 +137,8 @@ export default function ComparisonWorkspace() {
       </p>
       <dl className="audit-metrics comparison-metrics">{Object.entries(labels).map(([key, label]) =>
         <div key={key}><dt>{label}</dt><dd>{result.counts[key as Outcome].toLocaleString()}</dd></div>)}</dl>
-      <SaveReport build={(client) => ({
-        kind: "revision", source: [files.baseline?.name, files.revision?.name].join(" → "),
-        metrics: [
-          { label: "Matched", value: result.matched },
-          { label: "Cleared", value: result.counts.cleared },
-          { label: "New findings", value: result.counts.introduced },
-        ],
-        csv: reviewCsv(result, client.name),
-      })} />
+      <SaveReport build={(client) => buildReport(result, client)} />
+      {cloudEnabled && <CloudSave build={(client) => buildReport(result, client)} />}
       <p className="muted">Only uniquely matched offers can count as cleared. Live Merchant Center status requires a separate check.</p>
       <label className="compare-filter">Show
         <select value={filter} onChange={(event) => { setFilter(event.target.value as Outcome | "all"); setPage(1); }}>

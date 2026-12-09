@@ -29,7 +29,9 @@ const labels: Record<Field, string> = {
   variantImage: "Variant image URL",
 };
 
-export default function FeedImport({ aiEnabled, agency = false }: { aiEnabled: boolean; agency?: boolean }) {
+export default function FeedImport({ aiEnabled, agency = false, cloudEnabled = false }: {
+  aiEnabled: boolean; agency?: boolean; cloudEnabled?: boolean;
+}) {
   const [source, setSource] = useState<{ name: string; feed: Feed }>();
   const [mapping, setMapping] = useState<Mapping>(suggestMapping([]));
   const [error, setError] = useState("");
@@ -85,7 +87,7 @@ export default function FeedImport({ aiEnabled, agency = false }: { aiEnabled: b
       </section>
       {source && catalog && (
         <>
-          <AuditDashboard key={JSON.stringify(mapping)} aiEnabled={aiEnabled} allowSave={agency} audit={{
+          <AuditDashboard key={JSON.stringify(mapping)} aiEnabled={aiEnabled} allowSave={agency} cloudEnabled={cloudEnabled} audit={{
             source: source.name, profile, products: catalog.products, variants: catalog.variants.length, findings,
             client: agency ? client.trim() : undefined,
           }} />

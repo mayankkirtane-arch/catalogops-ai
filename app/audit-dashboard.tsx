@@ -5,10 +5,14 @@ import { auditCsv, guidance, parsePriority, summarizeFindings, type Audit, type 
 import { AuditMetrics, FindingTable } from "./audit-summary";
 import { downloadCsv } from "./download";
 import SaveReport from "./save-report";
+import CloudSave from "./workspace/cloud-save";
+import type { ReportDraft } from "./client-storage";
 
 const pageSize = 20;
 
-export default function AuditDashboard({ audit, aiEnabled, allowSave }: { audit: Audit; aiEnabled: boolean; allowSave?: boolean }) {
+export default function AuditDashboard({ audit, aiEnabled, allowSave, cloudEnabled }: {
+  audit: Audit; aiEnabled: boolean; allowSave?: boolean; cloudEnabled?: boolean;
+}) {
   const [severity, setSeverity] = useState("all");
   const [check, setCheck] = useState("all");
   const [page, setPage] = useState(1);
@@ -26,6 +30,18 @@ export default function AuditDashboard({ audit, aiEnabled, allowSave }: { audit:
 
   function downloadAudit() {
     downloadCsv("catalogops-audit.csv", auditCsv(audit));
+  }
+
+  function buildReport(client: { name: string }): ReportDraft {
+    return {
+      kind: "audit", source: audit.source,
+      metrics: [
+        { label: "Variants", value: audit.variants },
+        { label: "Errors", value: summary.errors },
+        { label: "Warnings", value: summary.warnings },
+      ],
+      csv: auditCsv({ ...audit, client: client.name }),
+    };
   }
 
   async function requestPriorities() {
@@ -59,15 +75,8 @@ export default function AuditDashboard({ audit, aiEnabled, allowSave }: { audit:
         <button type="button" onClick={downloadAudit}>Download audit CSV</button>
       </div>
       <AuditMetrics products={audit.products} variants={audit.variants} {...summary} />
-      {allowSave && <SaveReport build={(client) => ({
-        kind: "audit", source: audit.source,
-        metrics: [
-          { label: "Variants", value: audit.variants },
-          { label: "Errors", value: summary.errors },
-          { label: "Warnings", value: summary.warnings },
-        ],
-        csv: auditCsv({ ...audit, client: client.name }),
-      })} />}
+      {allowSave && <SaveReport build={buildReport} />}
+      {cloudEnabled && <CloudSave build={buildReport} />}
       <p>These checks use the uploaded CSV. Live listing status and landing pages were not checked.</p>
       {audit.findings.length ? (
         <>
