@@ -114,4 +114,3 @@ export function SignOutButton() {
   }
   return <WorkspaceForm action={signOut} label="Sign out">{null}</WorkspaceForm>;
 }
-

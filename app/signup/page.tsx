@@ -5,6 +5,8 @@ import { cloudConfig } from "../workspace/config";
 import { SignInForm } from "../workspace/forms";
 import { signedInWorkspace } from "../workspace/server";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Create your agency account | CatalogOps AI",
   description: "Create a CatalogOps account to manage product feed audits with your agency.",
