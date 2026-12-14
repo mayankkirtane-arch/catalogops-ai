@@ -76,6 +76,15 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <h1>Shared agency workspace</h1>
       <div className="actions"><p>{user.email}</p>{agency && <Link href="#needs-attention">Needs attention ({attentionCount})</Link>}<Link href="#activity">Activity {unreadActivity>0&&`· ${unreadActivity} unread`}</Link><SignOutButton /><Link href="/clients">Browser-only projects</Link></div>
     </header>
+    {agency && selected && <nav className="workspace-section-nav" aria-label="Client sections">
+      <strong>{selected.name}</strong>
+      <a href="#monitoring">Feeds</a>
+      <Link href={`/workspace/catalog?agency=${agency.id}&client=${selected.id}`}>Catalog</Link>
+      <Link href={`/workspace/catalog?agency=${agency.id}&client=${selected.id}#harness`}>Automatic fix jobs</Link>
+      <a href="#issues">Issues</a>
+      <a href="#reports">Reports</a>
+      <a href="#integrations">Integrations</a>
+    </nav>}
     {agency && <section id="needs-attention" className="workspace-card">
       <h2>Needs attention</h2>
       <form method="get" action="/workspace#needs-attention" className="activity-filters">

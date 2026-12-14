@@ -24,7 +24,9 @@ export function prepareHarnessFix(csv: string, issue: Job) {
       ? edit.kind === "price" || edit.kind === "currency" : edit.kind === "availability"));
   if (!edits.length) return null;
   const draft = normalizeCatalog(correctedCsv(applyCellEdits(feed,edits)));
-  return inspectOfferFix(draft.csv,issue)?.state === null ? draft : null;
+  return inspectOfferFix(draft.csv,issue)?.state === null ? { ...draft, edits: edits.map(edit => ({
+    row: edit.row, field: feed.headers[edit.column], before: edit.before, after: edit.after,
+  })) } : null;
 }
 
 export function fixHarness(db: Client, uid: string) {
@@ -43,7 +45,10 @@ export function fixHarness(db: Client, uid: string) {
     async list(agency: string, client: string) {
       const result = await db.execute({
         sql: `select j.id,j.status,j.detail,j.revision,i.title,i.status issue_status,
-            r.status review_status,l.check_status,l.check_results,l.id release_id,
+            r.status review_status,l.check_status,l.check_results,l.id release_id,i.feed_error finding,
+            (select json_group_array(json_object('phase',e.phase,'at',e.happened_at,'detail',e.detail,'edits',json(e.edits)))
+              from (select phase,happened_at,detail,edits from co_fix_job_events
+                where job_id=j.id order by id desc limit 20) e) timeline,
             (select max(v.revision) from co_catalog_versions v where v.agency_id=i.agency_id and v.client_id=i.client_id) current_revision
           from co_fix_jobs j join co_issues i on i.id=j.issue_id
           left join co_catalog_reviews r on r.agency_id=i.agency_id and r.client_id=i.client_id and r.revision=j.revision
@@ -55,7 +60,7 @@ export function fixHarness(db: Client, uid: string) {
       });
       return result.rows as unknown as {
         id:string; title:string; status:string; detail:string; revision:number|null; current_revision:number|null;
-        issue_status:string; review_status:string|null; check_status:string|null; check_results:string|null; release_id:string|null;
+        finding:string|null; timeline:string; issue_status:string; review_status:string|null; check_status:string|null; check_results:string|null; release_id:string|null;
       }[];
     },
   };
@@ -100,6 +105,10 @@ export async function advanceFixJobs(db: Client) {
         args:[job.revision+1,"Catalog harness · safe formatting",draft.feed.records.length,draft.csv,Date.now(),job.owner,job.id,job.owner,job.revision,job.revision]},
       {sql:`update co_fix_jobs set status='prepared',revision=? where id=? and status='queued'
         and exists(select 1 from co_catalog_versions where id=co_fix_jobs.id)`,args:[job.revision+1,job.id]},
+      {sql:`update co_fix_job_events set edits=? where id=(
+          select e.id from co_fix_job_events e join co_fix_jobs j on j.id=e.job_id
+          where e.job_id=? and e.phase='prepared' and e.edits is null and j.revision=?
+          order by e.id desc limit 1)`,args:[JSON.stringify(draft.edits),job.id,job.revision+1]},
       {sql:`delete from co_catalog_versions where agency_id=? and client_id=?
         and exists(select 1 from co_catalog_versions where id=?)
         and revision not in(select revision from co_catalog_versions where agency_id=? and client_id=? order by revision desc limit 20)`,

@@ -219,3 +219,13 @@ button:disabled { cursor: default; opacity: .55; }
 .activity-meta { color:#52665f; font-size:.88rem; }
 .activity-item .cloud-form { max-width:none; margin:0; }
 @media (max-width:560px) { .activity-item { flex-direction:column; } }
+
+.workspace-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  padding: .75rem 0;
+}
+.harness-history { margin: .75rem 0; }
+.harness-history summary { cursor: pointer; }

@@ -51,7 +51,7 @@ test("due worker isolates tenants, leases concurrent runs, preserves baseline on
   await db.executeMultiple(await readFile(new URL("../turso/001_workspace.sql",import.meta.url),"utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/002_monitoring.sql",import.meta.url),"utf8"));
   await db.executeMultiple("insert into co_agencies(id,name) values('agency','A'); insert into co_members values('agency','owner','owner'),('agency','viewer','viewer'); insert into co_clients(id,agency_id,name) values('client','agency','C');");
-  for(const file of ["003_integrations.sql","004_reporting.sql","005_plans.sql","006_catalog.sql","007_catalog_rules.sql","008_catalog_reviews.sql","009_activity_inbox.sql","010_activity_actors.sql","011_feed_failure_issues.sql","012_offer_error_issues.sql","013_catalog_releases.sql","014_fix_harness.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
+  for(const file of ["003_integrations.sql","004_reporting.sql","005_plans.sql","006_catalog.sql","007_catalog_rules.sql","008_catalog_reviews.sql","009_activity_inbox.sql","010_activity_actors.sql","011_feed_failure_issues.sql","012_offer_error_issues.sql","013_catalog_releases.sql","014_fix_harness.sql","015_harness_history.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
   await db.execute("update co_agency_plans set plan='ultra' where agency_id='agency'");
   const owner=monitorData(db,"owner"),viewer=monitorData(db,"viewer"),outsider=monitorData(db,"outsider");
   const now=Date.now();
@@ -202,6 +202,12 @@ test("due worker isolates tenants, leases concurrent runs, preserves baseline on
   assert.equal(await releases.record("agency","client",5,monitor.id,now+101000000),true);
   await verifyHarnessReleases(db,loader,now+102000000);
   const [verifiedHarness] = await releases.history("agency","client");
+  const finalJob = (await harness.list("agency","client")).find(job=>job.id===autoIssue.id);
+  const timeline = JSON.parse(finalJob.timeline);
+  assert.deepEqual(timeline.map(event=>event.phase),["verified","published","approved","review-requested","prepared","queued"]);
+  assert.deepEqual(timeline.find(event=>event.phase==="prepared").edits,
+    [{row:2,field:"price",before:"19.00usd",after:"19.00 USD"}]);
+  assert.equal(await harness.queue("agency","client",autoIssue.id),false);
   assert.equal(verifiedHarness.revision,5);
   assert.equal(verifiedHarness.check_status,"success");
   assert.deepEqual(JSON.parse(verifiedHarness.check_results).map(item=>item.outcome),["cleared"]);
@@ -212,3 +218,42 @@ test("due worker isolates tenants, leases concurrent runs, preserves baseline on
   assert.equal(activity.rows.find(row => row.event_type === "feed.paused").actor_id, "owner");
   assert.equal(activity.rows.find(row => row.event_type === "feed.checked").actor_id, null);
 });
+
+test("harness history records blocked attempts and only accepts authorized retries", async t => {
+  const db = createClient({url:"file::memory:"});
+  t.after(() => db.close());
+  await db.executeMultiple("create table user(id text primary key,email text); insert into user(id) values('owner'),('viewer'),('other');");
+  const {readdir} = await import("node:fs/promises");
+  const folder = new URL("../turso/",import.meta.url);
+  for (const name of (await readdir(folder)).filter(name => name.endsWith(".sql")).sort()) {
+    await db.executeMultiple(await readFile(new URL(name,folder),"utf8"));
+  }
+  await db.executeMultiple(`
+    insert into co_agencies(id,name) values('agency','Test agency');
+    update co_agency_plans set plan='pro',source='preview' where agency_id='agency';
+    insert into co_members values('agency','owner','owner'),('agency','viewer','viewer');
+    insert into co_clients(id,agency_id,name) values('client','agency','Test client');
+    insert into co_monitors(id,agency_id,client_id,name,url,interval_hours,next_run)
+      values('feed','agency','client','Synthetic','https://example.com/test.csv',24,1000);
+    insert into co_issues(id,agency_id,client_id,title,feed_monitor_id,feed_error,feed_failed_at,feed_offer_key,feed_rule,feed_profile)
+      values('issue','agency','client','Price error','feed','Bad price formatting',1000,'offer','price','google');
+  `);
+  const owner = fixHarness(db,"owner"), viewer = fixHarness(db,"viewer");
+  assert.equal(await advanceFixJobs(db),1);
+  assert.equal(await viewer.queue("agency","client","issue"),false);
+  assert.deepEqual(await fixHarness(db,"other").list("agency","client"),[]);
+  assert.equal(await owner.queue("agency","client","issue"),true);
+  assert.equal(await owner.queue("agency","client","issue"),false);
+  assert.equal(await advanceFixJobs(db),1);
+  const [job] = await viewer.list("agency","client");
+  const events = JSON.parse(job.timeline);
+  assert.deepEqual(events.map(event => event.phase),["blocked","retry","blocked","queued"]);
+  assert.match(events[0].detail,/draft/);
+  assert.equal(events.at(-1).detail,"Bad price formatting");
+  assert.equal(await draftRevisionCount(db),0);
+});
+
+async function draftRevisionCount(db) {
+  const {rows} = await db.execute("select count(*) total from co_catalog_versions");
+  return rows[0].total;
+}

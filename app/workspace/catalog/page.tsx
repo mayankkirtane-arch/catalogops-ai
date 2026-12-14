@@ -27,7 +27,15 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
   const page=Math.min(Math.max(1,Number.parseInt(q.page??"1",10)||1),Math.max(1,Math.ceil((view?.rows.length??0)/20)));
   const url=(p:number)=>`/workspace/catalog?${new URLSearchParams({agency:agency.id,client:client.id,q:query,filter,page:String(p)})}`;
   const hidden=<><input type="hidden" name="agency" value={agency.id}/><input type="hidden" name="client" value={client.id}/><input type="hidden" name="revision" value={revision}/></>;
-  return <main className="workspace catalog-page"><header className="workspace-banner"><Link href={`/workspace?agency=${agency.id}&client=${client.id}`}>← Shared workspace</Link><h1>{client.name} catalog</h1><a href="#release">Release and verify</a><p>Persistent catalog draft. Changes do not modify any live store.</p></header>
+  return <main className="workspace catalog-page"><header className="workspace-banner"><Link href={`/workspace?agency=${agency.id}&client=${client.id}`}>← Shared workspace</Link><h1>{client.name} catalog</h1></header>
+    <nav className="workspace-section-nav" aria-label="Catalog sections">
+      <a href="#import">Import</a>
+      {version && <a href="#draft-catalog">Current draft</a>}
+      {version && canWrite && <a href="#bulk-fix">Bulk fixes</a>}
+      {version && <a href="#review">Review</a>}
+      <a href="#harness">Automatic fix jobs</a>
+      <a href="#release">Release and verify</a>
+    </nav>
     {issueId && <section id="fix-offer" className="workspace-card">
       <h2>Fix and verify</h2>
       {!issue ? <p>This offer issue is unavailable for this client.</p> : <>
@@ -62,7 +70,7 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
     </section>}
     {version&&view&&<ReviewPanel session={session} agency={agency.id} client={client.id} version={version} view={view}
       canWrite={canWrite} changePage={Number(q.changes)} pageUrl={url(page)}/>}
-    <HarnessPanel session={session} agency={agency.id} client={client.id}/>
+    <HarnessPanel session={session} agency={agency.id} client={client.id} canWrite={canWrite}/>
     <ReleasePanel session={session} agency={agency.id} client={client.id} canWrite={canWrite}/>
     <section id="import" className="workspace-card"><h2>Import catalog</h2>{settings.config.automatic&&<p className="review-notice">Automatic rules are on. <a href="#rules">Review rules</a> before importing.</p>}<p>UTF-8 CSV with an offer ID or Shopify handle. Up to {limit.toLocaleString()} rows and 512 KiB per version.</p>{canWrite?<><WorkspaceForm action={importCatalogFile} label={version?"Replace catalog draft":"Import CSV"}>{hidden}<label>CSV file<input type="file" name="file" accept=".csv,text/csv" required/></label>{version&&<label><input name="confirm" type="checkbox" value="yes" required/> Replace the current draft; previous retained versions remain available.</label>}</WorkspaceForm>{connections.filter(c=>c.canImport).length>0&&<WorkspaceForm action={importCatalogProvider} label="Import synced provider snapshot">{hidden}<label>Connection<select name="provider" required>{connections.filter(c=>c.canImport).map(c=><option key={c.id} value={`${c.id}:${c.lastSync}`}>{c.provider} · {c.target} · {c.summary?.variants} rows · {new Date(c.lastSync!).toISOString().slice(0,16).replace("T"," ")} UTC</option>)}</select></label>{version&&<label><input name="confirm" type="checkbox" value="yes" required/> Replace draft with this snapshot.</label>}</WorkspaceForm>}{connections.some(c=>!c.canImport)&&<p>Some snapshots are unavailable for import. <Link href={`/workspace?agency=${agency.id}&client=${client.id}#integrations`}>Check sync status</Link></p>}</>:<p>View-only access.</p>}</section>
     {!version&&canWrite&&<section className="workspace-card"><h2>Try a sample catalog</h2><p>Load clearly labeled synthetic product rows into this empty draft. You can replace the sample with your own CSV later.</p><WorkspaceForm action={importSampleCatalog} label="Load sample catalog">{hidden}</WorkspaceForm></section>}
