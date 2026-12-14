@@ -27,6 +27,7 @@ test("Google signup generates an OAuth redirect with state and PKCE", async (t) 
   assert.equal(destination.origin, "https://accounts.google.com");
   assert.equal(destination.searchParams.get("client_id"), clientId);
   assert.equal(destination.searchParams.get("redirect_uri"), baseURL + "/api/auth/callback/google");
+  assert.equal(destination.searchParams.get("prompt"), "select_account");
   assert.equal(destination.searchParams.get("code_challenge_method"), "S256");
   assert.ok(destination.searchParams.get("code_challenge"));
   assert.ok(destination.searchParams.get("state"));

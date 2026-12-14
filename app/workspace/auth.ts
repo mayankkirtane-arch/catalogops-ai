@@ -24,7 +24,7 @@ export function createWorkspaceAuth(
     baseURL: options.baseURL,
     secret: options.secret,
     database: { db: database, type: "sqlite" },
-    socialProviders: options.google ? { google: options.google } : undefined,
+    socialProviders: options.google ? { google: { ...options.google, prompt: "select_account" } } : undefined,
     databaseHooks: {
       user: { create: { before: async (user, context) => {
         if (context?.path !== "/sign-in/email-otp") return;
