@@ -1,5 +1,5 @@
 import { WorkspaceForm } from "./forms";
-import { connectProvider,disconnectProvider,syncProvider } from "./actions";
+import { connectProvider,disconnectProvider,syncProvider,scheduleSync } from "./actions";
 import type { integrationData } from "./provider-data";
 import type { Provider,providerSetup } from "./provider-api";
 import Link from "next/link";
@@ -31,7 +31,7 @@ function SetupHelp({id,setup}:{id:Provider;setup:Setup}){
   </details>;
 }
 
-export function IntegrationPanel({agency,client,connections,setup,owner,canWrite,canConnect,status}:{agency:string;client:string;connections:Connections;setup:Record<Provider,Setup>;owner:boolean;canWrite:boolean;canConnect:boolean;status?:string}){
+export function IntegrationPanel({agency,client,connections,setup,owner,canWrite,canConnect,status,minHours}:{minHours:number;agency:string;client:string;connections:Connections;setup:Record<Provider,Setup>;owner:boolean;canWrite:boolean;canConnect:boolean;status?:string}){
   const local=process.env.NODE_ENV==="development";
   return <section className="workspace-card" id="integrations"><h2>Store integrations</h2>
     <p>Authorize a store to fetch its products and check for issues. Review the snapshot before importing it into your draft. Live store data stays unchanged.</p>
@@ -53,6 +53,14 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
           {!c.canImport&&!c.busy&&<p>{c.lastError?"The figures above are from the last successful sync. Sync again before importing.":s.partial?"Only complete snapshots can replace a draft.":!s.variants?"No products were returned. Sync again after adding products.":"The snapshot exceeds the 512 KiB draft limit."}</p>}
         </>}
         {canWrite&&setup[p.id].ready&&!c.busy&&<WorkspaceForm action={syncProvider} label="Sync catalog now"><input type="hidden" name="connection" value={c.id}/></WorkspaceForm>}{c.busy&&<p>Sync in progress. Refresh after a minute.</p>}
+        <p>{c.hours ? `Every ${c.hours}h · Next sync ${new Date(c.nextSync).toISOString().slice(0,16).replace("T"," ")} UTC` : "Manual sync"}</p>
+        {owner && <WorkspaceForm action={scheduleSync} label="Save sync schedule">
+          <input type="hidden" name="connection" value={c.id}/>
+          <label>Refresh product data<select name="interval" defaultValue={c.hours}>
+            <option value="0">Manually</option>
+            {[1,6,12,24].filter(hours=>hours>=minHours).map(hours=><option key={hours} value={hours}>Every {hours}h</option>)}
+          </select></label>
+        </WorkspaceForm>}
         {owner&&!c.busy&&<details><summary>Disconnect provider</summary><p>Removes the stored token and latest snapshot from CatalogOps only. Revoke app access in the provider separately.</p><WorkspaceForm action={disconnectProvider} label="Disconnect and remove cached data"><input type="hidden" name="connection" value={c.id}/></WorkspaceForm></details>}
       </>}
     </article>;})}</section>;

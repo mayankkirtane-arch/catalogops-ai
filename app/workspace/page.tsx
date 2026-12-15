@@ -4,6 +4,7 @@ import { signedInWorkspace } from "./server";
 import { cloudConfig } from "./config";
 import { SignInForm, SignOutButton, WorkspaceForm } from "./forms";
 import { acceptInvite, addIssue, changeMember, createAgency, createCloudClient, inviteTeammate, updateIssue } from "./actions";
+import { PrioritySettings } from "./priority-settings";
 import { MonitorPanel } from "./monitor-panel";
 import { IntegrationPanel } from "./integration-panel";
 import { providerSetup } from "./provider-api";
@@ -45,16 +46,16 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const agency = agencies.find(({ id }) => id === query.agency) ?? agencies[0];
   const role = agency?.role;
   const canWrite = role === "owner" || role === "editor";
-  const [clients, team] = agency ? await Promise.all([data.clients(agency.id), data.team(agency.id)]) : [[], []];
-  const plan=agency?await session.plan(agency.id):null;
-  const overview=agency?await Promise.all([session.reporting.dashboard(agency.id),session.reporting.schedule(agency.id),session.reporting.history(agency.id),session.reviews.queue(agency.id)]):null;
   const activityFilter:ActivityFilter=["feed","store","catalog","review","issue","report"].includes(query.activity??"")?query.activity as ActivityFilter:"all";
   const unreadOnly=query.activityStatus==="unread";
-  const [activity,unreadActivity,feedFailures,unresolvedIssues]=agency?await Promise.all([
+  const [clients,team,plan,overview,activity,unreadActivity,feedFailures,unresolvedIssues] = agency ? await Promise.all([
+    data.clients(agency.id),data.team(agency.id),session.plan(agency.id),
+    Promise.all([session.reporting.dashboard(agency.id),session.reporting.schedule(agency.id),
+      session.reporting.history(agency.id),session.reviews.queue(agency.id)]),
     session.activity.list(agency.id,activityFilter,unreadOnly),session.activity.unreadCount(agency.id),
     session.monitors.needsAttention(agency.id),
     data.unresolvedIssues(agency.id),
-  ]) : ([[], 0, [], []] satisfies [unknown[], number, unknown[], unknown[]]);
+  ]) : [[], [], null, null, [], 0, [], []] satisfies [unknown[],unknown[],null,null,unknown[],number,unknown[],unknown[]];
   const pendingReviews = overview?.[3] ?? [];
   const attentionCount = feedFailures.length + pendingReviews.length + unresolvedIssues.length;
   const attentionClient = clients.find(client => client.id === query.attentionClient)?.id ?? "";
@@ -67,14 +68,15 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     !attentionAssignee || (attentionAssignee === "me" ? issue.assignee_id === user.id : issue.assignee_id === null)
   ));
   const selected = clients.find(({ id }) => id === query.client) ?? clients[0];
-  const [reports, issues, monitors, connections] = agency && selected ? await Promise.all([
+  const [reports, issues, monitors, connections, prioritySettings] = agency && selected ? await Promise.all([
     data.reports(agency.id, selected.id), data.issues(agency.id, selected.id, typeof query.issue === "string" ? query.issue : undefined), session.monitors.list(agency.id,selected.id), session.integrations.list(agency.id,selected.id),
-  ]) : [[], [], [], []];
+    role==="owner" ? session.priority.settings(agency.id,selected.id) : null,
+  ]) : [[], [], [], [], null];
 
   return <main className="workspace">
     <header className="workspace-banner">
       <h1>Shared agency workspace</h1>
-      <div className="actions"><p>{user.email}</p>{agency && <Link href="#needs-attention">Needs attention ({attentionCount})</Link>}<Link href="#activity">Activity {unreadActivity>0&&`· ${unreadActivity} unread`}</Link><SignOutButton /><Link href="/clients">Browser-only projects</Link></div>
+      <div className="actions"><p>{user.email}</p>{agency && <a href="#team">{agency.name} · {role} · Team ({team.length})</a>}<a href="#join">Join agency</a>{agency && <Link href="#needs-attention">Needs attention ({attentionCount})</Link>}<Link href="#activity">Activity {unreadActivity>0&&`· ${unreadActivity} unread`}</Link><SignOutButton /><Link href="/clients">Browser-only projects</Link></div>
     </header>
     {agency && selected && <nav className="workspace-section-nav" aria-label="Client sections">
       <strong>{selected.name}</strong>
@@ -84,6 +86,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <a href="#issues">Issues</a>
       <a href="#reports">Reports</a>
       <a href="#integrations">Integrations</a>
+      {role==="owner" && <a href="#ai">AI settings</a>}
     </nav>}
     {agency && <section id="needs-attention" className="workspace-card">
       <h2>Needs attention</h2>
@@ -115,7 +118,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
           </Link>
           <p>{feed.error ?? "The latest feed check failed."}</p>
           <time dateTime={new Date(feed.completed_at).toISOString()}>
-            Failed {new Date(feed.completed_at).toISOString().slice(0, 16).replace("T", " ")} UTC
+            Checked {new Date(feed.completed_at).toISOString().slice(0, 16).replace("T", " ")} UTC
           </time>
         </li>)}
       </ul> : <p>No feed failures for this view.</p>}
@@ -149,6 +152,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         <WorkspaceForm action={createAgency} label="Create agency">
           <label>Agency name<input name="name" required maxLength={100} /></label>
         </WorkspaceForm>
+        <h2 id="join">Join an agency</h2>
         <WorkspaceForm action={acceptInvite} label="Join agency">
           <label>Invitation code<input name="token" required maxLength={36} /></label>
         </WorkspaceForm>
@@ -169,7 +173,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         {agency && <section className="workspace-card">
           <h2 id="team">{agency.name} team</h2>
           <ul className="cloud-issues">{team.map(({ user_id, email, role: memberRole }) => <li key={user_id}>
-            {email} · {memberRole}
+            {email}{user_id===user.id && " (you)"} · {memberRole}
             {role === "owner" && memberRole !== "owner" && <WorkspaceForm action={changeMember} label="Update access">
               <input type="hidden" name="agency" value={agency.id} /><input type="hidden" name="user" value={user_id} />
               <label>Access for {email}<select name="role" defaultValue={memberRole}>
@@ -185,8 +189,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         </section>}
         {agency && selected && <>
           <section className="workspace-card"><h2>Product catalog</h2><p>Manage a persistent draft, edit products and track revisions.</p><Link className="button-link" href={`/workspace/catalog?agency=${agency.id}&client=${selected.id}`}>Open product catalog</Link></section>
-          <MonitorPanel agency={agency.id} client={selected.id} monitors={monitors} canWrite={canWrite} canAdd={Boolean(plan&&plan.used.monitors<plan.limits.monitors)} minHours={plan?.limits.minHours??24}/>
-          <IntegrationPanel agency={agency.id} client={selected.id} connections={connections} owner={role==="owner"} canWrite={canWrite} canConnect={Boolean(plan&&plan.used.connections<plan.limits.connections)} status={query.integration} setup={{merchant:providerSetup("merchant",config.baseURL),shopify:providerSetup("shopify",config.baseURL)}}/>
+          <MonitorPanel owner={role==="owner"} baseURL={config.baseURL} agency={agency.id} client={selected.id} monitors={monitors} canWrite={canWrite} canAdd={Boolean(plan&&plan.used.monitors<plan.limits.monitors)} minHours={plan?.limits.minHours??24}/>
+          {prioritySettings && <PrioritySettings settings={prioritySettings} agency={agency.id} client={selected.id}/>}
+          <IntegrationPanel minHours={plan?.limits.minHours??24} agency={agency.id} client={selected.id} connections={connections} owner={role==="owner"} canWrite={canWrite} canConnect={Boolean(plan&&plan.used.connections<plan.limits.connections)} status={query.integration} setup={{merchant:providerSetup("merchant",config.baseURL),shopify:providerSetup("shopify",config.baseURL)}}/>
           <section className="workspace-card" id="reports">
             <h2>{selected.name} reports</h2>
             {canWrite && <div className="actions">

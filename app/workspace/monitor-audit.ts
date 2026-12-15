@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import { importCatalog, parseFeed, suggestMapping } from "../catalog.ts";
 import { validateCatalog } from "../validation.ts";
-import { summarizeFindings } from "../audit.ts";
+import { summarizeFindings, type CheckCode } from "../audit.ts";
 import { identify } from "../comparison.ts";
 
 type Offer = { hash: string; issues: string[] };
 export type MonitorSnapshot = { profile: "google" | "shopify"; offers: Record<string, Offer>; ambiguous?: string[] };
 export type MonitorSummary = {
   products: number; variants: number; errors: number; warnings: number; affectedRows: number; health: number;
+  priorities?: {codes:CheckCode[]; source:string};
+  output?: {message:string; ready:boolean; edits:{row:number;field:string;before:string;after:string}[]};
   baseline: boolean; added: number; removed: number; changed: number; introduced: number; cleared: number; unmatched: number;
   findings: { row: number; severity: string; message: string; value: string }[];
 };
@@ -92,7 +94,7 @@ export function auditMonitoredFeed(csv: string, previous?: MonitorSnapshot) {
     }
   });
   const ambiguous = [...occurrences].filter(([,count])=>count>1).map(([key])=>hash(key));
-  const snapshot = { profile, offers, ambiguous };
+  const snapshot: MonitorSnapshot = { profile, offers, ambiguous };
   const baseline = !previous || previous.profile !== profile;
   const summary: MonitorSummary = {
     products: catalog.products, variants: catalog.variants.length,
@@ -115,5 +117,5 @@ export function auditMonitoredFeed(csv: string, previous?: MonitorSnapshot) {
     }
     summary.removed = Object.keys(previous.offers).filter(key => !offers[key] && !newAmbiguous.has(key)).length;
   }
-  return { snapshot, summary, offerStates, introducedIssues };
+  return { snapshot, summary, offerStates, introducedIssues, groups:counts.groups };
 }

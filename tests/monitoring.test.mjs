@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFile} from "node:fs/promises";
 import {createClient} from "@libsql/client";
+import { outputSettings,readOutput,checkOutput } from "../app/workspace/feed-output.ts";
 import { inspectOfferFix } from "../app/workspace/offer-fix.ts";
 import { catalogData } from "../app/workspace/catalog-data.ts";
 import { advanceFixJobs, fixHarness, verifyHarnessReleases } from "../app/workspace/fix-harness.ts";
@@ -52,6 +53,7 @@ test("due worker isolates tenants, leases concurrent runs, preserves baseline on
   await db.executeMultiple(await readFile(new URL("../turso/002_monitoring.sql",import.meta.url),"utf8"));
   await db.executeMultiple("insert into co_agencies(id,name) values('agency','A'); insert into co_members values('agency','owner','owner'),('agency','viewer','viewer'); insert into co_clients(id,agency_id,name) values('client','agency','C');");
   for(const file of ["003_integrations.sql","004_reporting.sql","005_plans.sql","006_catalog.sql","007_catalog_rules.sql","008_catalog_reviews.sql","009_activity_inbox.sql","010_activity_actors.sql","011_feed_failure_issues.sql","012_offer_error_issues.sql","013_catalog_releases.sql","014_fix_harness.sql","015_harness_history.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
+  await db.executeMultiple(await readFile(new URL("../turso/016_automation.sql",import.meta.url),"utf8"));
   await db.execute("update co_agency_plans set plan='ultra' where agency_id='agency'");
   const owner=monitorData(db,"owner"),viewer=monitorData(db,"viewer"),outsider=monitorData(db,"outsider");
   const now=Date.now();
@@ -200,17 +202,35 @@ test("due worker isolates tenants, leases concurrent runs, preserves baseline on
   assert.equal(await author.submit("agency","client",prepared.id,"Harness fixture"),true);
   assert.equal(await reviewer.decide("agency","client",prepared.id,"approved",""),true);
   assert.equal(await releases.record("agency","client",5,monitor.id,now+101000000),true);
-  await verifyHarnessReleases(db,loader,now+102000000);
+  await verifyHarnessReleases(db,fail,now+102000000);
+  await verifyHarnessReleases(db,loader,now+102120000);
+  assert.equal((await releases.history("agency","client"))[0].check_status,"failed");
+  await verifyHarnessReleases(db,loader,now+102300000);
   const [verifiedHarness] = await releases.history("agency","client");
   const finalJob = (await harness.list("agency","client")).find(job=>job.id===autoIssue.id);
   const timeline = JSON.parse(finalJob.timeline);
-  assert.deepEqual(timeline.map(event=>event.phase),["verified","published","approved","review-requested","prepared","queued"]);
+  assert.deepEqual(timeline.map(event=>event.phase),["verified","check-failed","published","approved","review-requested","prepared","queued"]);
   assert.deepEqual(timeline.find(event=>event.phase==="prepared").edits,
     [{row:2,field:"price",before:"19.00usd",after:"19.00 USD"}]);
   assert.equal(await harness.queue("agency","client",autoIssue.id),false);
   assert.equal(verifiedHarness.revision,5);
   assert.equal(verifiedHarness.check_status,"success");
   assert.deepEqual(JSON.parse(verifiedHarness.check_results).map(item=>item.outcome),["cleared"]);
+  const settings = outputSettings(db,"owner");
+  assert.equal(await outputSettings(db,"viewer").configure(monitor.id,10),false);
+  assert.equal(await settings.configure(monitor.id,10),true);
+  assert.equal(await runMonitor(db,monitor.id,"owner",async()=>malformed,now+103000000),"success");
+  const output = await readOutput(db,monitor.id,{uid:"viewer"},now+103000001);
+  assert.equal(output.replaceAll("\r\n","\n"),sampleCsv);
+  assert.equal(await readOutput(db,monitor.id,{uid:"outsider"}),undefined);
+  assert.equal(await readOutput(db,monitor.id,{uid:"owner"},now+109000000),undefined);
+  const password = await settings.password(monitor.id,true);
+  assert.equal(await readOutput(db,monitor.id,{password}),output);
+  assert.equal(await settings.password(monitor.id,false),"");
+  assert.equal(await readOutput(db,monitor.id,{password}),undefined);
+  await runMonitor(db,monitor.id,"owner",fail,now+104000000);
+  assert.equal(await readOutput(db,monitor.id,{uid:"owner"}),null);
+  assert.equal(await settings.configure(monitor.id,0),true);
   assert.equal(await owner.setEnabled(monitor.id,false),true);
   assert.equal((await runDueMonitors(db,loader,now+86400000)).checked,0);
   const activity = await db.execute("select event_type,actor_id from co_activity_events order by event_type");
@@ -251,6 +271,17 @@ test("harness history records blocked attempts and only accepts authorized retri
   assert.match(events[0].detail,/draft/);
   assert.equal(events.at(-1).detail,"Bad price formatting");
   assert.equal(await draftRevisionCount(db),0);
+});
+
+test("automatic delivery holds ambiguous products, unresolved errors and excessive edits",()=>{
+  const dirty=sampleCsv.replaceAll("19.00 USD","19.00usd");
+  const output=checkOutput(dirty,10,auditMonitoredFeed(dirty));
+  assert.equal(output.count,2);
+  assert.equal(output.csv.replaceAll("\r\n","\n"),sampleCsv);
+  assert.equal(checkOutput(dirty,1,auditMonitoredFeed(dirty)).csv,null);
+  for (const invalid of [dirty.replace("TRAIL-GRN","TRAIL-BLK"),dirty.replace("14.00 USD","unknown")]) {
+    assert.equal(checkOutput(invalid,10,auditMonitoredFeed(invalid)).csv,null);
+  }
 });
 
 async function draftRevisionCount(db) {

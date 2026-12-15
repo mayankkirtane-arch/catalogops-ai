@@ -1,10 +1,12 @@
 import type { Client, InStatement } from "@libsql/client";
 import { auditMonitoredFeed, type MonitorSnapshot, type MonitorSummary } from "./monitor-audit.ts";
+import { rankChecks } from "./priority-model.ts";
+import { checkOutput, type OutputResult } from "./feed-output.ts";
 import { downloadFeed, feedURL } from "./feed-source.ts";
 
 type Run = { id: string; completed_at: number; status: "success" | "failed"; summary: string };
-type Monitor = { id: string; name: string; interval_hours: number; enabled: number; next_run: number; lease_until: number };
-type Claim = Monitor & { url: string; snapshot: string | null; lease_token: string; variant_limit:number };
+type Monitor = { id: string; name: string; interval_hours: number; enabled: number; next_run: number; lease_until: number; edit_limit:number|null; shared:number; ready:number; output_detail:string|null };
+type Claim = Monitor & { agency_id:string; client_id:string; url: string; snapshot: string | null; lease_token: string; variant_limit:number; generation:string|null };
 const access = (alias: string, write = false) => `exists(select 1 from co_members m where m.agency_id=${alias}.agency_id and m.user_id=?${write ? " and m.role in ('owner','editor')" : ""})`;
 
 export function monitorData(db: Client, userId: string) {
@@ -12,14 +14,15 @@ export function monitorData(db: Client, userId: string) {
     async needsAttention(agency: string) {
       const result = await db.execute({
         sql: `select m.id, m.client_id, m.name, c.name as client_name,
-            r.completed_at, json_extract(r.summary, '$.error') as error
+            r.completed_at, coalesce(json_extract(r.summary, '$.error'), 'Delivery on hold. '||o.detail) as error
           from co_monitors m
+          left join co_feed_outputs o on o.monitor_id=m.id
           join co_clients c on c.agency_id=m.agency_id and c.id=m.client_id
           join co_monitor_runs r on r.id=(
             select latest.id from co_monitor_runs latest where latest.monitor_id=m.id
             order by latest.completed_at desc, latest.id desc limit 1
           )
-          where m.agency_id=? and m.enabled=1 and ${access("m")} and r.status='failed'
+          where m.agency_id=? and m.enabled=1 and ${access("m")} and (r.status='failed' or (o.csv is null and o.checked_at=r.completed_at))
           order by r.completed_at desc, m.id`,
         args: [agency, userId],
       });
@@ -29,9 +32,11 @@ export function monitorData(db: Client, userId: string) {
       }[];
     },
     async list(agency: string, client: string) {
-      const result = await db.execute({ sql: `select id,name,interval_hours,enabled,next_run,lease_until from co_monitors c where agency_id=? and client_id=? and ${access("c")} order by name`, args:[agency,client,userId] });
+      const [result,history] = await db.batch([
+        { sql: `select id,name,interval_hours,enabled,next_run,lease_until,o.edit_limit,o.password_hash is not null as shared,o.csv is not null and o.checked_at+c.interval_hours*3600000+900000>? as ready,o.detail as output_detail from co_monitors c left join co_feed_outputs o on o.monitor_id=c.id where agency_id=? and client_id=? and ${access("c")} order by name`, args:[Date.now(),agency,client,userId] },
+        { sql: `select r.id,r.monitor_id,r.completed_at,r.status,r.summary from co_monitor_runs r join co_monitors c on c.id=r.monitor_id where c.agency_id=? and c.client_id=? and ${access("c")} order by r.completed_at desc`, args:[agency,client,userId] },
+      ],"read");
       const monitors = result.rows as unknown as Monitor[];
-      const history = await db.execute({ sql: `select r.id,r.monitor_id,r.completed_at,r.status,r.summary from co_monitor_runs r join co_monitors c on c.id=r.monitor_id where c.agency_id=? and c.client_id=? and ${access("c")} order by r.completed_at desc`, args:[agency,client,userId] });
       const rows = history.rows as unknown as (Run & {monitor_id:string})[];
       return monitors.map(m => ({ ...m, runs:rows.filter(r => r.monitor_id === m.id).map(r=>({ ...r, result: JSON.parse(r.summary) as MonitorSummary | { error:string } })) }));
     },
@@ -67,19 +72,26 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
         and r.agency_id=c.agency_id and r.client_id=c.client_id and r.recorded_at<=?
         and not exists(select 1 from co_catalog_releases newer
           where newer.monitor_id=c.id and newer.revision>r.revision))` : ""}
-    returning *, (select variants from co_entitlements where agency_id=co_monitors.agency_id) variant_limit`,args:[token,now+120000,id,now,...(userId ? [userId,now-60000] : [now]),...(release ? [release.id,release.agency,release.client,now] : [])]});
+    returning *, (select generation from co_feed_outputs where monitor_id=co_monitors.id) generation,
+      (select edit_limit from co_feed_outputs where monitor_id=co_monitors.id) edit_limit, (select variants from co_entitlements where agency_id=co_monitors.agency_id) variant_limit`,args:[token,now+120000,id,now,...(userId ? [userId,now-60000] : [now]),...(release ? [release.id,release.agency,release.client,now] : [])]});
   const claim=result.rows[0] as unknown as Claim|undefined;
   if (!claim) return null;
   let status:"success"|"failed"="success";
   let summary:MonitorSummary|{error:string};
   let snapshot=claim.snapshot;
+  let output: OutputResult | undefined;
   let offerAudit: ReturnType<typeof auditMonitoredFeed> | undefined;
   try {
-    const audited=auditMonitoredFeed(await loader(claim.url),snapshot ? JSON.parse(snapshot) as MonitorSnapshot : undefined);
+    const source = await loader(claim.url);
+    const audited=auditMonitoredFeed(source,snapshot ? JSON.parse(snapshot) as MonitorSnapshot : undefined);
     if(audited.summary.variants>claim.variant_limit)throw new RangeError("PLAN_VARIANT_LIMIT");
     const serialized=JSON.stringify(audited.snapshot);
     if (serialized.length>4000000) throw new Error("Snapshot too large");
     snapshot=serialized; summary=audited.summary; offerAudit=audited;
+    if (claim.edit_limit) {
+      try { output = checkOutput(source,claim.edit_limit,audited); }
+      catch { output = {csv:null,edits:[],count:0,message:"Output validation failed. Review the source."}; }
+    }
   } catch(error) {
     const code=error instanceof Error&&"code" in error?String(error.code):"";
     const message=error instanceof Error?error.message:"";
@@ -90,6 +102,9 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
         :["EACCES","EPERM","ECONNREFUSED","ECONNRESET","ETIMEDOUT","ENETUNREACH","EHOSTUNREACH"].includes(code)||message==="Feed request timed out."
           ?"Feed server could not be reached. Check outbound HTTPS connectivity, then retry. The previous successful snapshot is preserved."
           :"Feed could not be checked. Confirm the public HTTPS URL returns a UTF-8 CSV under 5 MB with recognized columns and no redirects."};
+  }
+  if (offerAudit?.groups.length && claim.enabled) {
+    offerAudit.summary.priorities = await rankChecks(db,claim.agency_id,claim.client_id,offerAudit.groups);
   }
   const completed=Math.max(now,Date.now());
   const offerWrites: InStatement[] = [];
@@ -120,6 +135,14 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
         JSON.stringify(introducedIssues.map(finding => ({...finding,id:crypto.randomUUID()}))),id,token],
     });
   }
+  if (claim.generation) {
+    offerWrites.push({
+      sql:`update co_feed_outputs set csv=?,checked_at=?,detail=? where monitor_id=? and generation=?
+        and exists(select 1 from co_monitors where id=? and lease_token=? and enabled=1)`,
+      args:[output?.csv ?? null,completed,output?.message ?? "Source check failed.",id,claim.generation,id,token],
+    });
+  }
+  const runSummary = output ? {...summary, output: {message:output.message,edits:output.edits,ready:!!output.csv}} : summary;
   const verification: InStatement[] = release ? [{
     sql: `update co_catalog_releases as r
       set checked_at=?, check_status=?, check_summary=?, check_results=(
@@ -140,7 +163,7 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
       JSON.stringify(offerAudit?.offerStates ?? {}),status,release.id,id,release.agency,release.client,id,token],
   }] : [];
   const writes = await db.batch([
-    {sql:`insert into co_monitor_runs(id,monitor_id,completed_at,status,summary,activity_actor_id) select ?,id,?,?,?,? from co_monitors where id=? and lease_token=?`,args:[crypto.randomUUID(),completed,status,JSON.stringify(summary),release?.automated ? null : userId ?? null,id,token]},
+    {sql:`insert into co_monitor_runs(id,monitor_id,completed_at,status,summary,activity_actor_id) select ?,id,?,?,?,? from co_monitors where id=? and lease_token=?`,args:[crypto.randomUUID(),completed,status,JSON.stringify(runSummary),release?.automated ? null : userId ?? null,id,token]},
     ...offerWrites,
     ...verification,
     {sql:`update co_monitors set snapshot=?,next_run=?,lease_token=null,lease_until=0 where id=? and lease_token=?`,args:[snapshot,completed+claim.interval_hours*3600000,id,token]},

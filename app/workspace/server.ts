@@ -5,6 +5,8 @@ import nodemailer from "nodemailer";
 import { connectTurso, createWorkspaceAuth } from "./auth";
 import { cloudConfig } from "./config";
 import { workspaceData } from "./data";
+import { priorityModel } from "./priority-model";
+import { outputSettings } from "./feed-output";
 import { monitorData } from "./monitor-data";
 import { integrationData } from "./provider-data";
 import { reportingData } from "./reporting";
@@ -53,5 +55,5 @@ export async function signedInWorkspace() {
   if (!session?.user.emailVerified) return null;
   const config=cloudConfig();
   if(!config)return null;
-  return { user: session.user, data: workspaceData(cloud.db, session.user), monitors: monitorData(cloud.db,session.user.id), integrations:integrationData(cloud.db,session.user.id,config.baseURL), reporting:reportingData(cloud.db,session.user.id), plan:(agency:string)=>agencyPlan(cloud.db,agency,session.user.id), catalog:catalogData(cloud.db,session.user.id), reviews:reviewData(cloud.db,session.user.id), activity:activityData(cloud.db,session.user.id), releases:releaseData(cloud.db,session.user.id), harness:fixHarness(cloud.db,session.user.id) };
+  return { user: session.user, priority:priorityModel(cloud.db,session.user.id), outputs:outputSettings(cloud.db, session.user.id), data: workspaceData(cloud.db, session.user), monitors: monitorData(cloud.db,session.user.id), integrations:integrationData(cloud.db,session.user.id,config.baseURL), reporting:reportingData(cloud.db,session.user.id), plan:(agency:string)=>agencyPlan(cloud.db,agency,session.user.id), catalog:catalogData(cloud.db,session.user.id), reviews:reviewData(cloud.db,session.user.id), activity:activityData(cloud.db,session.user.id), releases:releaseData(cloud.db,session.user.id), harness:fixHarness(cloud.db,session.user.id) };
 }

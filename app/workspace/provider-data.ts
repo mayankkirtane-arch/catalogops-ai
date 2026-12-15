@@ -8,10 +8,29 @@ const access=(alias:string,level:"read"|"write"|"owner"="read")=>`exists(select 
 const context=(r:{agency_id:string;client_id:string;provider:Provider;target:string})=>JSON.stringify([r.agency_id,r.client_id,r.provider,r.target]);
 const failureMessage=(error:unknown)=>error instanceof ProviderRequestError ? error.status===401||error.status===403 ? "Provider denied access. Check account permissions or reconnect." : error.status===429?"Provider rate limit reached. Try again later.":`Provider returned HTTP ${error.status}. Try again later.` : "Could not sync the provider catalog. Check the connection and try again.";
 
+export async function syncDueConnections(db:Client,baseURL:string,fetcher:typeof fetch=fetch) {
+  const now = Date.now();
+  const due = await db.execute({
+    sql:`select c.id,m.user_id from co_sync_schedules s
+      join co_provider_connections c on c.id=s.connection_id
+      join co_members m on m.agency_id=c.agency_id and m.role='owner'
+      join co_entitlements e on e.agency_id=c.agency_id
+      where s.next_sync<=? and c.lease_until<=? and coalesce(c.last_attempt,0)<=?
+        and e.connections>0 and s.hours>=e.min_hours order by s.next_sync limit 5`,
+    args:[now,now,now-60000],
+  });
+  const results = await Promise.allSettled(due.rows.map(row =>
+    integrationData(db,String(row.user_id),baseURL).sync(String(row.id),fetcher,true)));
+  return {
+    synced:results.filter(r=>r.status==="fulfilled" && r.value?.ok).length,
+    failed:results.filter(r=>r.status==="rejected" || r.value?.ok===false).length,
+  };
+}
+
 export function integrationData(db:Client,userId:string,baseURL:string){
   return {
     async list(agency:string,client:string){
-      const result=await db.execute({sql:`select id,provider,target,last_sync,last_attempt,last_error,summary,lease_until,length(cast(csv as blob)) as bytes from co_provider_connections c where agency_id=? and client_id=? and ${access("c")} order by provider`,args:[agency,client,userId]});
+      const result=await db.execute({sql:`select id,provider,target,last_sync,last_attempt,last_error,summary,lease_until,s.hours,s.next_sync,s.failures,length(cast(csv as blob)) as bytes from co_provider_connections c left join co_sync_schedules s on s.connection_id=c.id where agency_id=? and client_id=? and ${access("c")} order by provider`,args:[agency,client,userId]});
       return result.rows.map(row=>{
         const summary=row.summary?JSON.parse(String(row.summary)) as ProviderSummary:null;
         const lastSync=row.last_sync===null?null:Number(row.last_sync);
@@ -19,7 +38,7 @@ export function integrationData(db:Client,userId:string,baseURL:string){
         const busy=Number(row.lease_until)>Date.now();
         const canImport=Boolean(lastSync && !busy && !lastError && summary?.csvAvailable && !summary.partial &&
           summary.variants>0 && row.bytes && Number(row.bytes)<=catalogBytes);
-        return {id:String(row.id),provider:String(row.provider) as Provider,target:String(row.target),lastSync,lastError,summary,busy,canImport};
+        return {hours:Number(row.hours),nextSync:Number(row.next_sync),failures:Number(row.failures),id:String(row.id),provider:String(row.provider) as Provider,target:String(row.target),lastSync,lastError,summary,busy,canImport};
       });
     },
     async begin(agency:string,client:string,provider:Provider,input:string){
@@ -62,9 +81,28 @@ export function integrationData(db:Client,userId:string,baseURL:string){
         return {...destination,ok:false,reason:stage};
       }finally{await db.execute({sql:"delete from co_provider_oauth where state_hash=?",args:[pending.state_hash]});}
     },
-    async sync(id:string,fetcher:typeof fetch=fetch){
+    async schedule(id:string,hours:number) {
+      if (![0,1,6,12,24].includes(hours)) return false;
+      const result = hours===0 ? await db.execute({
+        sql:`delete from co_sync_schedules where connection_id in
+          (select c.id from co_provider_connections c where c.id=? and ${access("c","owner")})`,
+        args:[id,userId],
+      }) : await db.execute({
+        sql:`insert into co_sync_schedules(connection_id,hours,next_sync)
+          select c.id,?,max(?,coalesce(c.last_attempt,0)+60000) from co_provider_connections c
+          join co_entitlements e on e.agency_id=c.agency_id
+          where c.id=? and ${access("c","owner")} and e.connections>0 and e.min_hours<=?
+          on conflict(connection_id) do update set hours=excluded.hours,next_sync=excluded.next_sync,failures=0`,
+        args:[hours,Date.now(),id,userId,hours],
+      });
+      return result.rowsAffected===1;
+    },
+    async sync(id:string,fetcher:typeof fetch=fetch,scheduled=false){
       const now=Date.now(),lease=newNonce();
-      const claimed=await db.execute({sql:`update co_provider_connections as c set lease_token=?,lease_until=?,last_attempt=? where id=? and lease_until<=? and (last_attempt is null or last_attempt<=?) and exists(select 1 from co_entitlements e where e.agency_id=c.agency_id and e.connections>0) and ${access("c","write")} returning *`,args:[lease,now+180000,now,id,now,now-60000,userId]});
+      const claimed=await db.execute({sql:`update co_provider_connections as c set lease_token=?,lease_until=?,last_attempt=? where id=? and lease_until<=? and (last_attempt is null or last_attempt<=?) and exists(select 1 from co_entitlements e where e.agency_id=c.agency_id and e.connections>0) and ${access("c",scheduled?"owner":"write")}
+        ${scheduled ? `and exists(select 1 from co_sync_schedules s join co_entitlements e on e.agency_id=c.agency_id
+          where s.connection_id=c.id and s.next_sync<=? and s.hours>=e.min_hours)` : ""}
+        returning *`,args:[lease,now+180000,now,id,now,now-60000,userId,...(scheduled?[now]:[])]});
       const row=claimed.rows[0] as unknown as Connection|undefined;if(!row)return null;
       let error:string|null=null;
       try{

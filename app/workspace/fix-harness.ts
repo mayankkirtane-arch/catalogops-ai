@@ -84,7 +84,9 @@ export async function advanceFixJobs(db: Client) {
     from co_fix_jobs j join co_issues i on i.id=j.issue_id
     left join co_catalog_versions v on v.agency_id=i.agency_id and v.client_id=i.client_id and v.revision=(
       select max(revision) from co_catalog_versions where agency_id=i.agency_id and client_id=i.client_id)
-    where j.status='queued' and not ${awaitingRelease('i','v.revision')} order by j.created_at,j.id limit 10`);
+    where j.status='queued' and exists(select 1 from co_monitors f join co_entitlements e on e.agency_id=f.agency_id
+      where f.id=i.feed_monitor_id and f.enabled=1 and e.monitors>0 and f.interval_hours>=e.min_hours)
+      and not ${awaitingRelease('i','v.revision')} order by j.created_at,j.id limit 10`);
   for (const job of result.rows as unknown as Job[]) {
     const block = (detail: string) => db.execute({sql:"update co_fix_jobs set status='blocked',detail=? where id=? and status='queued'",args:[detail,job.id]});
     if (job.issue_status === "resolved") { await block("The live issue already cleared."); continue; }
@@ -119,13 +121,20 @@ export async function advanceFixJobs(db: Client) {
 }
 
 export async function verifyHarnessReleases(db: Client, loader?: Parameters<typeof runMonitor>[3], now = Date.now()) {
-  const result = await db.execute(`select distinct r.id,r.agency_id,r.client_id,r.monitor_id,r.recorded_by
+  const result = await db.execute({sql:`select distinct r.id,r.agency_id,r.client_id,r.monitor_id,r.recorded_by
     from co_catalog_releases r join co_issues i on i.agency_id=r.agency_id and i.client_id=r.client_id and i.feed_monitor_id=r.monitor_id
     join co_fix_jobs j on j.issue_id=i.id and j.revision=r.revision
     join co_monitors f on f.id=r.monitor_id and f.enabled=1
     join co_members m on m.agency_id=r.agency_id and m.user_id=r.recorded_by and m.role in ('owner','editor')
-    where r.checked_at is null and not exists(select 1 from co_catalog_releases newer where newer.monitor_id=r.monitor_id and newer.revision>r.revision)
-    order by r.recorded_at limit 10`);
+    where (r.checked_at is null or (
+      (r.check_status='failed' or exists(select 1 from json_each(r.check_results) t
+        where json_extract(t.value,'$.id')=j.issue_id and json_extract(t.value,'$.outcome')='still-open'))
+      and r.checked_at<=?-300000 and (select count(*) from co_fix_job_events h
+        where h.job_id=j.id and h.phase in ('check-failed','unconfirmed','verified'))<3))
+      and f.lease_until<=? and not exists(select 1 from co_monitor_runs a where a.monitor_id=f.id and a.completed_at>?-60000)
+      and exists(select 1 from co_entitlements e where e.agency_id=r.agency_id and e.monitors>0 and f.interval_hours>=e.min_hours)
+      and not exists(select 1 from co_catalog_releases newer where newer.monitor_id=r.monitor_id and newer.revision>r.revision)
+    order by r.recorded_at limit 10`,args:[now,now,now]});
   for (const row of result.rows) {
     await runMonitor(db,String(row.monitor_id),String(row.recorded_by),loader,now,{
       id:String(row.id),agency:String(row.agency_id),client:String(row.client_id),automated:true,

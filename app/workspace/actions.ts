@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { signedInWorkspace } from "./server";
+import { cloudConfig } from "./config";
 import { validTarget } from "./provider-api";
 
 type Result = { message: string; error?: boolean; code?: string };
@@ -123,6 +124,47 @@ export async function markAllActivityRead(_state: Result, form: FormData): Promi
   } catch {
     return failure("Could not update activity. Refresh and try again.");
   }
+}
+
+export async function changePriorityModel(_state:Result,form:FormData):Promise<Result> {
+  const agency=read(form,"agency"),client=read(form,"client"),intent=read(form,"intent");
+  if (!uuid.test(agency) || !uuid.test(client) || !["save","remove"].includes(intent)) return failure("Invalid client.");
+  const session=await signedInWorkspace();
+  if (!session) return failure("Sign in first.");
+  const result=intent==="remove" ? session.priority.remove(agency,client)
+    : session.priority.save(agency,client,read(form,"provider"),read(form,"model"),read(form,"secret"),Number(read(form,"limit")));
+  if (!await result.catch(()=>false)) return failure("Check owner access, model ID, key and daily limit.");
+  revalidatePath("/workspace");
+  return {message:intent==="remove" ? "Key removed." : "Saved. The next eligible check will try this model."};
+}
+
+export async function configureOutput(_state:Result, form:FormData):Promise<Result> {
+  const id = read(form,"monitor"), limit = read(form,"limit");
+  if (!uuid.test(id) || !["0","10","100","1000"].includes(limit)) return failure("Choose a cleanup limit.");
+  const session = await signedInWorkspace();
+  if (!await session?.outputs.configure(id,Number(limit)).catch(()=>false)) return failure("Check owner access and plan limits.");
+  revalidatePath("/workspace");
+  return {message:limit==="0" ? "Cleanup disabled." : "Saved. Run a check now or wait for the scheduled check."};
+}
+
+export async function outputPassword(_state:Result, form:FormData):Promise<Result> {
+  const id = read(form,"monitor"), intent = read(form,"intent");
+  if (!uuid.test(id) || !["create","revoke"].includes(intent)) return failure("Invalid feed request.");
+  if (intent==="create" && !cloudConfig()?.baseURL.startsWith("https://")) return failure("HTTPS required.");
+  const session = await signedInWorkspace();
+  const code = await session?.outputs.password(id,intent==="create").catch(()=>null);
+  if (code == null) return failure("Check owner access and cleanup settings.");
+  revalidatePath("/workspace");
+  return code ? {code,message:"Copy this password now. It is shown once."} : {message:"External access revoked."};
+}
+
+export async function scheduleSync(_state:Result,form:FormData):Promise<Result> {
+  const id=read(form,"connection"), interval=read(form,"interval");
+  if (!uuid.test(id) || !["0","1","6","12","24"].includes(interval)) return failure("Choose a sync interval.");
+  const session=await signedInWorkspace();
+  if (!await session?.integrations.schedule(id,Number(interval)).catch(()=>false)) return failure("Check owner access and plan limits.");
+  revalidatePath("/workspace");
+  return {message:interval==="0" ? "Automatic sync disabled." : "Sync schedule saved."};
 }
 
 export async function createMonitor(_state: Result, form: FormData): Promise<Result> {

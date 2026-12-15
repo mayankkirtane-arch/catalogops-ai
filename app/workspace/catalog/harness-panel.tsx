@@ -23,9 +23,9 @@ export async function HarnessPanel({session,agency,client,canWrite}:{
       const outcomes = JSON.parse(job.check_results ?? "[]") as {id:string;outcome:string}[];
       const outcome = outcomes.find(item => item.id === job.id)?.outcome;
       const message = job.release_id
-        ? job.check_status === "failed" ? "Verification failed. Retry in Release and verify."
+        ? job.check_status === "failed" ? "Check failed. The worker retries up to twice, five minutes apart. You can also retry in Release and verify."
           : outcome === "cleared" ? "Live fix verified."
-          : job.check_status === "success" ? "The live issue still needs attention." : "Publication recorded. Waiting for the worker to verify."
+          : job.check_status === "success" ? "The live issue still needs attention. The worker retries up to twice." : "Publication recorded. Waiting for the worker to verify."
         : job.review_status === "approved" ? "Approved. Publish and record the release."
         : job.issue_status === "resolved" ? "The live issue has cleared."
         : job.status === "blocked" ? job.detail

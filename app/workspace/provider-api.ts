@@ -33,15 +33,21 @@ export function providerSetup(provider:Provider,baseURL:string) {
   return {ready:!needsHttps && !missing.length,missing,needsHttps,redirect:callback(provider,{baseURL})};
 }
 export function encryptCredentials(value:Credentials,key:Buffer,context:string){
+  return encryptSecret(JSON.stringify(value),key,context);
+}
+export function encryptSecret(value:string,key:Buffer,context:string){
   const iv=randomBytes(12), cipher=createCipheriv("aes-256-gcm",key,iv);cipher.setAAD(Buffer.from(context));
-  const data=Buffer.concat([cipher.update(JSON.stringify(value),"utf8"),cipher.final()]);
+  const data=Buffer.concat([cipher.update(value,"utf8"),cipher.final()]);
   return [iv,cipher.getAuthTag(),data].map(v=>v.toString("base64url")).join(".");
 }
 export function decryptCredentials(value:string,key:Buffer,context:string):Credentials{
+  return JSON.parse(decryptSecret(value,key,context));
+}
+export function decryptSecret(value:string,key:Buffer,context:string){
   const parts=value.split(".");if(parts.length!==3)throw new Error("Invalid token storage.");
   const [iv,tag,data]=parts.map(v=>Buffer.from(v,"base64url"));
   const cipher=createDecipheriv("aes-256-gcm",key,iv);cipher.setAAD(Buffer.from(context));cipher.setAuthTag(tag);
-  return JSON.parse(Buffer.concat([cipher.update(data),cipher.final()]).toString("utf8"));
+  return Buffer.concat([cipher.update(data),cipher.final()]).toString("utf8");
 }
 const callback=(p:Provider,c:Pick<ProviderConfig,"baseURL">)=>`${c.baseURL}/api/integrations/${p}/callback`;
 export function authorizationURL(p:Provider,target:string,c:ProviderConfig,state:string,verifier:string){

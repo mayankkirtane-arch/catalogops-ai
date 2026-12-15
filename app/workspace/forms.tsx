@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 type Feedback = { message: string; error?: boolean; code?: string };
 const initial: Feedback = { message: "" };
 
-export function WorkspaceForm({ action, label, children, readOnly = false }: {
+export function WorkspaceForm({ action, label, children, readOnly = false, codeLabel = "Invitation code" }: {
   action: (state: Feedback, form: FormData) => Promise<Feedback>;
   label: string;
   children: ReactNode;
   readOnly?: boolean;
+  codeLabel?: string;
 }) {
   const [result, submit, pending] = useActionState(action, initial);
   if (readOnly) return <div>{children}</div>;
@@ -18,7 +19,7 @@ export function WorkspaceForm({ action, label, children, readOnly = false }: {
     {children}
     <button type="submit" disabled={pending}>{pending ? "Working…" : label}</button>
     {result.message && <p role={result.error ? "alert" : "status"}>{result.message}</p>}
-    {result.code && <label>Invitation code <input readOnly value={result.code} onFocus={(event) => event.target.select()} /></label>}
+    {result.code && <label>{codeLabel} <input readOnly value={result.code} onFocus={(event) => event.target.select()} /></label>}
   </form>;
 }
 

@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { cloudConfig } from "../app/workspace/config.ts";
 import { connectTurso } from "../app/workspace/auth.ts";
 import { advanceFixJobs, verifyHarnessReleases } from "../app/workspace/fix-harness.ts";
+import { syncDueConnections } from "../app/workspace/provider-data.ts";
 import { runDueMonitors } from "../app/workspace/monitor-data.ts";
 import { runDueAgencyReports } from "../app/workspace/reporting.ts";
 
@@ -35,6 +36,14 @@ try {
       await verifyHarnessReleases(db);
     } catch {
       console.error("Catalog harness cycle failed. Check database access and migration.");
+      if (process.argv.includes("--once")) process.exitCode=1;
+    }
+    try {
+      const {synced,failed}=await syncDueConnections(db,config.baseURL);
+      if (synced || failed || process.argv.includes("--once")) console.log(`Synced ${synced} connections. ${failed} failed.`);
+      if (failed && process.argv.includes("--once")) process.exitCode=1;
+    } catch {
+      console.error("Scheduled catalog sync failed. Check database access and migration.");
       if (process.argv.includes("--once")) process.exitCode=1;
     }
     if (stopping || process.argv.includes("--once")) break;

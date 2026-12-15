@@ -5,7 +5,8 @@ import {createClient} from "@libsql/client";
 import {createHmac} from "node:crypto";
 import {parseFeed} from "../app/catalog.ts";
 import {authorizationURL,validTarget,encryptCredentials,decryptCredentials,exchangeCode,refreshCredentials,verifyShopifyCallback,fetchProviderCatalog} from "../app/workspace/provider-api.ts";
-import {integrationData} from "../app/workspace/provider-data.ts";
+import {priorityModel,rankChecks} from "../app/workspace/priority-model.ts";
+import {integrationData,syncDueConnections} from "../app/workspace/provider-data.ts";
 import {catalogData} from "../app/workspace/catalog-data.ts";
 
 const config={id:"fixture-id",secret:"fixture-secret",key:Buffer.alloc(32,17),baseURL:"http://localhost:3000"};
@@ -65,6 +66,26 @@ test("tenant-scoped OAuth state, owner access, encrypted storage, replay rejecti
   for(const file of ["001_workspace.sql","003_integrations.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
   await db.executeMultiple("insert into co_agencies(id,name) values('agency','A'); insert into co_members values('agency','owner','owner'),('agency','editor','editor'),('agency','viewer','viewer'); insert into co_clients(id,agency_id,name) values('client','agency','C');");
   for(const file of ["002_monitoring.sql","004_reporting.sql","005_plans.sql","006_catalog.sql","007_catalog_rules.sql","008_catalog_reviews.sql","009_activity_inbox.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
+  await db.executeMultiple(await readFile(new URL("../turso/016_automation.sql",import.meta.url),"utf8"));
+  const ai=priorityModel(db,"owner");
+  const key="fixture-only-password";
+  const groups=["missing-id","missing-price"].map(code=>({code,errors:1,warnings:0}));
+  assert.equal(await priorityModel(db,"editor").save("agency","client","google","test",key,2),false);
+  for (const provider of ["google","anthropic","openai","xai"]) {
+    assert.equal(await ai.save("agency","client",provider,"fixture-model",key,2),true);
+    assert.ok(!JSON.stringify((await db.execute("select * from co_priority_models")).rows).includes(key));
+    const result=await rankChecks(db,"agency","client",groups,async (url,options)=>{
+      assert.match(url,/^https:.*chat\/completions$/);
+      assert.equal(options.headers.Authorization,"Bearer "+key);
+      return reply({choices:[{message:{content:'["missing-price","missing-id"]'}}]});
+    });
+    assert.equal(result.codes[0],"missing-price");
+    const invalid=await rankChecks(db,"agency","client",groups,async()=>reply({choices:[{message:{content:'["unknown"]'}}]}));
+    assert.match(invalid.source,/unavailable/);
+    const capped=await rankChecks(db,"agency","client",groups,async()=>{throw Error("over quota");});
+    assert.equal(capped.source,"CatalogOps");
+    assert.equal(await ai.remove("agency","client"),true);
+  }
   const withUser=u=>integrationData(db,u,config.baseURL),owner=withUser("owner"),editor=withUser("editor"),viewer=withUser("viewer"),outsider=withUser("outsider");
   assert.equal(await editor.begin("agency","client","merchant","123"),null);
   const denied=new URL(await owner.begin("agency","client","merchant","123"));
@@ -113,6 +134,22 @@ test("tenant-scoped OAuth state, owner access, encrypted storage, replay rejecti
   const [connected]=await viewer.list("agency","client");
   assert.equal(connected.summary.variants,1);
   assert.equal(connected.canImport,true);
+  assert.equal(await editor.schedule(connected.id,6),false);
+  assert.equal(await httpsOwner.schedule(connected.id,6),true);
+  const makeDue = () => db.executeMultiple("update co_provider_connections set last_attempt=0; update co_sync_schedules set next_sync=0;");
+  await makeDue();
+  let calls=0;
+  const limited=async()=>{calls++;return new Response(null,{status:429});};
+  await Promise.all([syncDueConnections(db,config.baseURL,limited),syncDueConnections(db,config.baseURL,limited)]);
+  assert.equal(calls,1);
+  const [retry] = await viewer.list("agency","client");
+  assert.equal(retry.failures,1);
+  assert.ok(retry.nextSync>Date.now()+250000);
+  await makeDue();
+  const next=await syncDueConnections(db,config.baseURL,async()=>reply({data:{productVariants:{nodes:[variant(2)],pageInfo:{hasNextPage:false}}}}));
+  assert.equal(next.synced,1);
+  assert.equal((await viewer.list("agency","client"))[0].failures,0);
+  assert.equal(await httpsOwner.schedule(connected.id,0),true);
   await db.execute("update co_provider_connections set summary=json_set(summary,'$.partial',1)");
   assert.equal(await catalog.importProvider("agency","client",1,connected.id,connected.lastSync),false);
 });

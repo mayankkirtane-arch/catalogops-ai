@@ -2,6 +2,12 @@
 
 CatalogOps AI will be a public product feed auditor for Shopify merchants and Google Shopping agencies. The launch goal is to acquire the first paying customer through organic search.
 
+## Vercel feed pilot
+
+Deploy this repository as a Next.js project with the repository root as the Vercel root directory. Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, and either the Google login credentials or SMTP credentials in the Vercel production environment. `BETTER_AUTH_URL` and `SITE_URL` must use the deployed HTTPS origin. Set `CRON_SECRET` to a fresh random value of at least 32 characters; keep all secrets server-side. Run the database migrations before enabling the production workspace.
+
+`vercel.json` invokes `/api/cron/feeds` at 16:00 UTC daily. The endpoint checks due feeds using the same lease and URL protections as the local worker. Vercel Cron runs on production deployments only. On Vercel Hobby, cron can run only daily with coarse timing, so 6-hour and 12-hour monitor settings require a more frequent scheduler or a Pro plan. The other worker tasks (reports, store sync, and fix jobs) are not covered by this feed-only cron. A successful local fixture check does not prove Vercel can fetch an external CSV; confirm the first production run and output before offering delivery.
+
 ## Development
 
 Use Node.js 24 LTS. The tests use Node's built-in TypeScript support.
