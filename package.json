@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test",
     "db:migrate": "node scripts/migrate-turso.mjs",
+    "db:check": "node scripts/check-workspace-schema.mjs",
     "monitor:worker": "node scripts/monitor-worker.mjs",
     "monitor:once": "node scripts/monitor-worker.mjs --once"
   },
