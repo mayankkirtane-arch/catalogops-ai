@@ -8,6 +8,8 @@ Deploy this repository as a Next.js project with the repository root as the Verc
 
 `vercel.json` invokes `/api/cron/feeds` at 16:00 UTC daily. The endpoint checks due feeds using the same lease and URL protections as the local worker. Vercel Cron runs on production deployments only. On Vercel Hobby, cron can run only daily with coarse timing, so 6-hour and 12-hour monitor settings require a more frequent scheduler or a Pro plan. The other worker tasks (reports, store sync, and fix jobs) are not covered by this feed-only cron. A successful local fixture check does not prove Vercel can fetch an external CSV; confirm the first production run and output before offering delivery.
 
+The additional `/api/cron/operations` route runs due reports, prepares queued draft fixes, verifies releases, and syncs due provider snapshots at 16:05 UTC daily. It requires the same `CRON_SECRET` as the feed route. Check Vercel function logs and the HTTP result after deployment. This route does not publish changes to connected stores. Daily scheduling cannot fulfill hourly or six-hour plan promises. Use the continuously running worker or an appropriately provisioned scheduler before offering those intervals. For larger workloads, move jobs to a durable queue with bounded execution and retries.
+
 ## Development
 
 Use Node.js 24 LTS. The tests use Node's built-in TypeScript support.

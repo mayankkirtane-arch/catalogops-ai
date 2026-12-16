@@ -1,0 +1,52 @@
+import { timingSafeEqual } from "node:crypto";
+import { cloudConfig } from "../../../workspace/config.ts";
+import { connectTurso } from "../../../workspace/auth.ts";
+import { advanceFixJobs, verifyHarnessReleases } from "../../../workspace/fix-harness.ts";
+import { syncDueConnections } from "../../../workspace/provider-data.ts";
+import { runDueAgencyReports } from "../../../workspace/reporting.ts";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  const provided = request.headers.get("authorization") ?? "";
+  const expected = `Bearer ${secret}`;
+  const actualBytes = Buffer.from(provided);
+  const expectedBytes = Buffer.from(expected);
+  const headers = { "Cache-Control": "no-store" };
+  if (!secret || secret.length < 32 || actualBytes.length !== expectedBytes.length ||
+      !timingSafeEqual(actualBytes, expectedBytes)) {
+    return new Response("Unauthorized", { status: 401, headers });
+  }
+  const config = cloudConfig();
+  if (!config) return new Response("Workspace is not configured", { status: 503, headers });
+  const db = connectTurso(config.url, config.token);
+  const results: Record<string, unknown> = {};
+  let failed = false;
+  try {
+    // Run independent jobs even if another job fails. Existing job functions enforce
+    // entitlements, leases and workspace permissions at the database boundary.
+    const tasks = [
+      ["reports", () => runDueAgencyReports(db)],
+      ["fixes", () => advanceFixJobs(db)],
+      ["verification", () => verifyHarnessReleases(db)],
+      ["connections", () => syncDueConnections(db, config.baseURL)],
+    ] as const;
+    for (const [name, run] of tasks) {
+      try {
+        const result = await run();
+        results[name] = result ?? { completed: true };
+        if (result && typeof result === "object" && "failed" in result && Number(result.failed) > 0) failed = true;
+      } catch {
+        failed = true;
+        results[name] = { error: "Job failed" };
+        console.error(`Scheduled ${name} job failed`);
+      }
+    }
+    return Response.json(results, { status: failed ? 500 : 200, headers });
+  } finally {
+    db.close();
+  }
+}
