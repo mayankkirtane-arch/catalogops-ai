@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {readFile} from "node:fs/promises";
+import {createClient} from "@libsql/client";
+import {reportingData,runDueAgencyReports,runAgencyReport} from "../app/workspace/reporting.ts";
+
+test("agency dashboard and scheduled reports isolate tenants, preserve snapshots and prevent duplicate generation",async t=>{
+  const db=createClient({url:"file::memory:"});t.after(()=>db.close());
+  await db.executeMultiple("create table user(id text primary key); insert into user values('owner'),('editor'),('viewer'),('outsider');");
+  for(const file of ["001_workspace.sql","002_monitoring.sql","003_integrations.sql","004_reporting.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
+  await db.executeMultiple(`insert into co_agencies(id,name) values('agency','A'),('other','B');
+    insert into co_members values('agency','owner','owner'),('agency','editor','editor'),('agency','viewer','viewer'),('other','outsider','owner');
+    insert into co_clients(id,agency_id,name) values('c1','agency','=Client One'),('c2','agency','Client Two'),('c3','other','Other private client');
+    insert into co_issues(id,agency_id,client_id,title,status) values('i1','agency','c1','Issue','open'),('i2','agency','c2','Issue','in_progress'),('i3','other','c3','Private','open');
+    insert into co_monitors(id,agency_id,client_id,name,url,interval_hours,enabled,next_run) values('m1','agency','c1','Feed','https://example.com/feed.csv',24,1,0),('m2','agency','c2','Feed','https://example.com/feed.csv',24,0,0),('m3','agency','c2','New feed','https://example.com/feed.csv',24,1,0);
+    insert into co_monitor_runs values('r1','m1',100,'success','{}'),('r2','m1',200,'failed','{}');
+    insert into co_provider_connections(id,agency_id,client_id,provider,target,credentials,created_at,last_sync,last_error) values('p1','agency','c1','merchant','123','encrypted',1,10,'failed');`);
+  await db.executeMultiple(await readFile(new URL("../turso/005_plans.sql",import.meta.url),"utf8"));
+  const owner=reportingData(db,"owner"),editor=reportingData(db,"editor"),viewer=reportingData(db,"viewer"),outsider=reportingData(db,"outsider");
+  const {summary,rows}=await viewer.dashboard("agency");
+  assert.equal(summary.clients,2);assert.equal(summary.openIssues,1);assert.equal(summary.inProgress,1);assert.equal(summary.activeFeeds,2);assert.equal(summary.pausedFeeds,1);assert.equal(summary.failedFeeds,1);assert.equal(summary.uncheckedFeeds,1);assert.equal(summary.syncedConnections,1);assert.equal(summary.failedConnections,1);assert.equal(rows[0].latest_check,200);
+  assert.equal((await outsider.dashboard("agency")).rows.length,0);
+  const now=Date.now();assert.equal(await viewer.configure("agency",24,now),false);assert.equal(await outsider.configure("agency",24,now),false);assert.equal(await editor.configure("agency",168,now),true);
+  assert.equal(await viewer.runNow("agency",now),false);assert.equal(await outsider.runNow("agency",now),false);
+  const results=await Promise.all([runAgencyReport(db,"agency",undefined,now),runAgencyReport(db,"agency",undefined,now)]);assert.equal(results.filter(Boolean).length,1);
+  const history=await viewer.history("agency");assert.equal(history.length,1);assert.equal(history[0].summary.openIssues,1);assert.equal(await outsider.download(history[0].id),null);
+  const csv=await viewer.download(history[0].id);assert.match(csv,/'=Client One/);assert.doesNotMatch(csv,/Other private client|encrypted/);
+  await db.execute("update co_issues set status='in_progress' where id='i1'");assert.equal((await viewer.dashboard("agency")).summary.openIssues,0);assert.equal((await viewer.history("agency"))[0].summary.openIssues,1);
+  assert.equal(await owner.runNow("agency",now),false);assert.equal((await runDueAgencyReports(db,now+3600000)).generated,0);
+  assert.equal(await viewer.toggle("agency",false,now),false);assert.equal(await owner.toggle("agency",false,now),true);assert.equal((await runDueAgencyReports(db,now+8*86400000)).generated,0);
+  assert.equal(await owner.toggle("agency",true,now+8*86400000),true);assert.equal((await runDueAgencyReports(db,now+8*86400000)).generated,1);
+  assert.equal((await viewer.history("agency")).length,2);assert.equal((await viewer.history("agency"))[0].summary.openIssues,0);
+});
