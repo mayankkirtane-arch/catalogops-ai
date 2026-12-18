@@ -34,7 +34,7 @@ function SetupHelp({id,setup,local}:{id:Provider;setup:Setup;local:boolean}){
 export function IntegrationPanel({agency,client,connections,setup,owner,canWrite,canConnect,status,minHours}:{minHours:number;agency:string;client:string;connections:Connections;setup:Record<Provider,Setup>;owner:boolean;canWrite:boolean;canConnect:boolean;status?:string}){
   const local=process.env.NODE_ENV==="development";
   return <section className="workspace-card" id="integrations"><h2>Store integrations</h2>
-    <p>Authorize a store to fetch its products and check for issues. Review the snapshot before importing it into your draft. Live store data stays unchanged.</p>
+    <p>Authorize a store to fetch its products and check for issues. Review the snapshot before importing it into your draft. Imports leave the live store unchanged.</p>
     {status==="connected"&&connections.some(c=>c.lastSync)&&<p role="status">Account connected and first sync completed.</p>}
     {status&&errors.has(status)&&<p role="alert">{errors.get(status)}</p>}
     {providers.map(p=>{const c=connections.find(v=>v.provider===p.id);const s=c?.summary;return <article className="monitor-card" key={p.id}>
@@ -42,7 +42,11 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
       <p>{p.id==="merchant"?"Read processed listings and see which issues Google reports for individual offers.":"Read products, prices and variants and run CatalogOps checks on the imported fields."}</p>
       {!setup[p.id].ready&&(owner?<SetupHelp id={p.id} setup={setup[p.id]} local={local}/>:<p>This integration is awaiting configuration by the platform operator.</p>)}
       {!c&&owner&&!canConnect&&<p>Connection limit reached or unavailable on your plan.</p>}
-      {!c&&owner&&canConnect&&setup[p.id].ready&&<WorkspaceForm action={connectProvider} label={`Authorize ${p.name}`}><input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/><input type="hidden" name="provider" value={p.id}/><label>{p.label}<input name="target" required maxLength={100} placeholder={p.placeholder}/></label></WorkspaceForm>}
+      {!c&&owner&&canConnect&&setup[p.id].ready&&<WorkspaceForm action={connectProvider} label={`Authorize ${p.name}`}><input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/><input type="hidden" name="provider" value={p.id}/><label>{p.label}<input name="target" required maxLength={100} placeholder={p.placeholder}/></label>
+        {p.id==="shopify" && process.env.CATALOGOPS_SHOPIFY_PUBLISH_SHOP && <label>
+          <input type="checkbox" name="requestWrite" value="yes"/> Request product write access for the configured pilot shop. Leave unchecked for read-only access.
+        </label>}
+      </WorkspaceForm>}
       {!c&&!owner&&<p>An agency owner can authorize this provider.</p>}
       {c&&<><p><strong>{c.target}</strong> · {c.lastSync?"Sync completed":"Authorized, first sync pending"}</p>{c.lastError&&<p role="alert">{c.lastError}</p>}
         {s&&<><div className="monitor-metrics"><strong>{s.products} products</strong><span>{s.variants} {p.id==="merchant"?"processed listings":"variants"}</span><span>{s.errors} {p.id==="merchant"?"disapproval issues":"errors"}</span><span>{s.warnings} warnings</span>{s.unknown>0&&<span>{s.unknown} unknown severity</span>}</div>

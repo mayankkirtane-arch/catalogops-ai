@@ -5,6 +5,7 @@ import { advanceFixJobs, verifyHarnessReleases } from "../app/workspace/fix-harn
 import { syncDueConnections } from "../app/workspace/provider-data.ts";
 import { runDueMonitors } from "../app/workspace/monitor-data.ts";
 import { runDueAgencyReports } from "../app/workspace/reporting.ts";
+import { checkPublications } from "../app/workspace/publishing.ts";
 
 try { process.loadEnvFile(".env.local"); } catch (error) { if (error.code !== "ENOENT") throw error; }
 const config=cloudConfig();
@@ -18,6 +19,7 @@ try {
   do {
     try {
       const result=await runDueMonitors(db);
+      if (result.failed && process.argv.includes("--once")) process.exitCode=1;
       if (result.checked || process.argv.includes("--once")) console.log(`Checked ${result.checked} feeds; ${result.failed} failed.`);
     } catch {
       console.error("Monitoring cycle failed. Check database access and migration.");
@@ -33,7 +35,11 @@ try {
     }
     try {
       await advanceFixJobs(db);
-      await verifyHarnessReleases(db);
+      const checks=await verifyHarnessReleases(db);
+      if (checks.failed) {
+        console.error("Release verification failed.");
+        if (process.argv.includes("--once")) process.exitCode=1;
+      }
     } catch {
       console.error("Catalog harness cycle failed. Check database access and migration.");
       if (process.argv.includes("--once")) process.exitCode=1;
@@ -44,6 +50,13 @@ try {
       if (failed && process.argv.includes("--once")) process.exitCode=1;
     } catch {
       console.error("Scheduled catalog sync failed. Check database access and migration.");
+      if (process.argv.includes("--once")) process.exitCode=1;
+    }
+    try {
+      const checks=await checkPublications(db,config.baseURL);
+      if (checks.failed) throw Error("Publication remains unconfirmed.");
+    } catch {
+      console.error("Check publication history for unconfirmed changes.");
       if (process.argv.includes("--once")) process.exitCode=1;
     }
     if (stopping || process.argv.includes("--once")) break;

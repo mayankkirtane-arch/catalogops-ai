@@ -77,7 +77,7 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
   const claim=result.rows[0] as unknown as Claim|undefined;
   if (!claim) return null;
   let status:"success"|"failed"="success";
-  let summary:MonitorSummary|{error:string};
+  let summary:MonitorSummary|{error:string; retry?:number};
   let snapshot=claim.snapshot;
   let output: OutputResult | undefined;
   let offerAudit: ReturnType<typeof auditMonitoredFeed> | undefined;
@@ -102,11 +102,24 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
         :["EACCES","EPERM","ECONNREFUSED","ECONNRESET","ETIMEDOUT","ENETUNREACH","EHOSTUNREACH"].includes(code)||message==="Feed request timed out."
           ?"Feed server could not be reached. Check outbound HTTPS connectivity, then retry. The previous successful snapshot is preserved."
           :"Feed could not be checked. Confirm the public HTTPS URL returns a UTF-8 CSV under 5 MB with recognized columns and no redirects."};
+    if (!userId && (["EAI_AGAIN","ECONNRESET","ETIMEDOUT","ENETUNREACH","EHOSTUNREACH"].includes(code)
+      || ["Feed request timed out.","Feed DNS lookup timed out.","Feed download interrupted."].includes(message))) {
+      const last = await db.execute({sql:`select json_extract(summary,'$.retry') as retry from co_monitor_runs
+        where monitor_id=? order by completed_at desc,id desc limit 1`,args:[id]});
+      const prior = Number(last.rows[0]?.retry ?? 0);
+      if (prior < 2) summary.retry = prior + 1;
+    }
   }
   if (offerAudit?.groups.length && claim.enabled) {
     offerAudit.summary.priorities = await rankChecks(db,claim.agency_id,claim.client_id,offerAudit.groups);
   }
   const completed=Math.max(now,Date.now());
+  const interval = claim.interval_hours * 3600000;
+  // Anchor scheduled runs to their due slot. Skip missed slots after downtime.
+  const next = "retry" in summary && summary.retry
+    ? completed + (summary.retry === 1 ? 5 : 15) * 60000
+    : userId ? completed + interval
+    : claim.next_run + (Math.floor((completed - claim.next_run) / interval) + 1) * interval;
   const offerWrites: InStatement[] = [];
   if (offerAudit) {
     const { offerStates, introducedIssues, snapshot: { profile } } = offerAudit;
@@ -166,7 +179,7 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
     {sql:`insert into co_monitor_runs(id,monitor_id,completed_at,status,summary,activity_actor_id) select ?,id,?,?,?,? from co_monitors where id=? and lease_token=?`,args:[crypto.randomUUID(),completed,status,JSON.stringify(runSummary),release?.automated ? null : userId ?? null,id,token]},
     ...offerWrites,
     ...verification,
-    {sql:`update co_monitors set snapshot=?,next_run=?,lease_token=null,lease_until=0 where id=? and lease_token=?`,args:[snapshot,completed+claim.interval_hours*3600000,id,token]},
+    {sql:`update co_monitors set snapshot=?,next_run=?,lease_token=null,lease_until=0 where id=? and lease_token=?`,args:[snapshot,next,id,token]},
     {sql:`delete from co_monitor_runs where monitor_id=? and id not in (select id from co_monitor_runs where monitor_id=? order by completed_at desc,id desc limit 30)`,args:[id,id]},
   ],"write");
   const saved = writes[0].rowsAffected === 1;
@@ -176,6 +189,9 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
 
 export async function runDueMonitors(db:Client, loader=downloadFeed, now=Date.now()) {
   const result=await db.execute({sql:"select m.id from co_monitors m join co_entitlements e on e.agency_id=m.agency_id where m.enabled=1 and m.next_run<=? and m.lease_until<=? and e.monitors>0 and m.interval_hours>=e.min_hours order by m.next_run limit 10",args:[now,now]});
-  const outcomes=await Promise.all(result.rows.map(row=>runMonitor(db,String(row.id),undefined,loader,now)));
-  return { checked:outcomes.filter(Boolean).length, failed:outcomes.filter(s=>s==="failed").length };
+  const outcomes=await Promise.allSettled(result.rows.map(row=>runMonitor(db,String(row.id),undefined,loader,now)));
+  return {
+    checked:outcomes.filter(s=>s.status==="fulfilled" && s.value).length,
+    failed:outcomes.filter(s=>s.status==="rejected" || s.value==="failed").length,
+  };
 }

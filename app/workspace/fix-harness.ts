@@ -135,9 +135,12 @@ export async function verifyHarnessReleases(db: Client, loader?: Parameters<type
       and exists(select 1 from co_entitlements e where e.agency_id=r.agency_id and e.monitors>0 and f.interval_hours>=e.min_hours)
       and not exists(select 1 from co_catalog_releases newer where newer.monitor_id=r.monitor_id and newer.revision>r.revision)
     order by r.recorded_at limit 10`,args:[now,now,now]});
-  for (const row of result.rows) {
-    await runMonitor(db,String(row.monitor_id),String(row.recorded_by),loader,now,{
+  const checks = await Promise.allSettled(result.rows.map(row =>
+    runMonitor(db,String(row.monitor_id),String(row.recorded_by),loader,now,{
       id:String(row.id),agency:String(row.agency_id),client:String(row.client_id),automated:true,
-    });
-  }
+    })));
+  return {
+    checked: checks.filter(x => x.status === "fulfilled" && x.value).length,
+    failed: checks.filter(x => x.status === "rejected" || x.value === "failed").length,
+  };
 }

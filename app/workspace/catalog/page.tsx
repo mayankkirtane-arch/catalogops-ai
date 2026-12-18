@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BulkFixPanel } from "./bulk-fix-panel";
 import { RulesPanel } from "./rules-panel";
 import { HarnessPanel } from "./harness-panel";
+import { PublishPanel } from "./publish-panel";
 import { ReleasePanel } from "./release-panel";
 import { ReviewPanel } from "./review-panel";
 import { signedInWorkspace } from "../server";
@@ -71,6 +72,7 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
     {version&&view&&<ReviewPanel session={session} agency={agency.id} client={client.id} version={version} view={view}
       canWrite={canWrite} changePage={Number(q.changes)} pageUrl={url(page)}/>}
     <HarnessPanel session={session} agency={agency.id} client={client.id} canWrite={canWrite}/>
+    {agency.role==="owner" && <PublishPanel session={session} agency={agency.id} client={client.id}/>}
     <ReleasePanel session={session} agency={agency.id} client={client.id} canWrite={canWrite}/>
     <section id="import" className="workspace-card"><h2>Import catalog</h2>{settings.config.automatic&&<p className="review-notice">Automatic rules are on. <a href="#rules">Review rules</a> before importing.</p>}<p>UTF-8 CSV with an offer ID or Shopify handle. Up to {limit.toLocaleString()} rows and 512 KiB per version.</p>{canWrite?<><WorkspaceForm action={importCatalogFile} label={version?"Replace catalog draft":"Import CSV"}>{hidden}<label>CSV file<input type="file" name="file" accept=".csv,text/csv" required/></label>{version&&<label><input name="confirm" type="checkbox" value="yes" required/> Replace the current draft; previous retained versions remain available.</label>}</WorkspaceForm>{connections.filter(c=>c.canImport).length>0&&<WorkspaceForm action={importCatalogProvider} label="Import synced provider snapshot">{hidden}<label>Connection<select name="provider" required>{connections.filter(c=>c.canImport).map(c=><option key={c.id} value={`${c.id}:${c.lastSync}`}>{c.provider} · {c.target} · {c.summary?.variants} rows · {new Date(c.lastSync!).toISOString().slice(0,16).replace("T"," ")} UTC</option>)}</select></label>{version&&<label><input name="confirm" type="checkbox" value="yes" required/> Replace draft with this snapshot.</label>}</WorkspaceForm>}{connections.some(c=>!c.canImport)&&<p>Some snapshots are unavailable for import. <Link href={`/workspace?agency=${agency.id}&client=${client.id}#integrations`}>Check sync status</Link></p>}</>:<p>View-only access.</p>}</section>
     {!version&&canWrite&&<section className="workspace-card"><h2>Try a sample catalog</h2><p>Load clearly labeled synthetic product rows into this empty draft. You can replace the sample with your own CSV later.</p><WorkspaceForm action={importSampleCatalog} label="Load sample catalog">{hidden}</WorkspaceForm></section>}
