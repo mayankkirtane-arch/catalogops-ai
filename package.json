@@ -14,7 +14,8 @@
     "test": "node --test",
     "db:migrate": "node scripts/migrate-turso.mjs",
     "monitor:worker": "node scripts/monitor-worker.mjs",
-    "monitor:once": "node scripts/monitor-worker.mjs --once"
+    "monitor:once": "node scripts/monitor-worker.mjs --once",
+    "feed:probe": "node scripts/probe-feed.mjs"
   },
   "dependencies": {
     "@libsql/client": "0.8.1",
