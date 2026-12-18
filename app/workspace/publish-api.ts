@@ -69,7 +69,7 @@ export function titleAPI(remote:Remote, change:TitleChange, fetcher:typeof fetch
         return {title,productId:change.item};
       }
       const data=await graphql(`query Title($id:ID!){
-        productVariant(id:$id){id product{id title variants(first:2){nodes{id}}}}
+        productVariant(id:$id){id product{id title status variants(first:2){nodes{id}}}}
         currentAppInstallation{accessScopes{handle}}
       }`,{id:change.item});
       const v=object(data.productVariant), product=object(v.product);
@@ -78,7 +78,7 @@ export function titleAPI(remote:Remote, change:TitleChange, fetcher:typeof fetch
       if (v.id!==change.item || typeof product.id!=="string" || !/^gid:\/\/shopify\/Product\/\d+$/.test(product.id)
         || typeof product.title!=="string" || !Array.isArray(variants) || variants.length!==1
         || object(variants[0]).id!==change.item) throw Error("Ambiguous product");
-      return {title:product.title,productId:product.id,writable:Array.isArray(scopes) &&
+      return {title:product.title,productId:product.id,draft:product.status==="DRAFT",writable:Array.isArray(scopes) &&
         scopes.some(s=>object(s).handle==="write_products")};
     },
     async write(productId:string,title:string) {
