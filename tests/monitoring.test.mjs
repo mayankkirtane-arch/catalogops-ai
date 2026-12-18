@@ -202,10 +202,10 @@ test("due worker isolates tenants, leases concurrent runs, preserves baseline on
   assert.equal(await author.submit("agency","client",prepared.id,"Harness fixture"),true);
   assert.equal(await reviewer.decide("agency","client",prepared.id,"approved",""),true);
   assert.equal(await releases.record("agency","client",5,monitor.id,now+101000000),true);
-  await verifyHarnessReleases(db,fail,now+102000000);
+  assert.deepEqual(await verifyHarnessReleases(db,fail,now+102000000),{checked:1,failed:1});
   await verifyHarnessReleases(db,loader,now+102120000);
   assert.equal((await releases.history("agency","client"))[0].check_status,"failed");
-  await verifyHarnessReleases(db,loader,now+102300000);
+  assert.deepEqual(await verifyHarnessReleases(db,loader,now+102300000),{checked:1,failed:0});
   const [verifiedHarness] = await releases.history("agency","client");
   const finalJob = (await harness.list("agency","client")).find(job=>job.id===autoIssue.id);
   const timeline = JSON.parse(finalJob.timeline);

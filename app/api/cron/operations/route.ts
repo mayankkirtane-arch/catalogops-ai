@@ -5,6 +5,7 @@ import { advanceFixJobs, verifyHarnessReleases } from "../../../workspace/fix-ha
 import { syncDueConnections } from "../../../workspace/provider-data.ts";
 import { runDueAgencyReports } from "../../../workspace/reporting.ts";
 import { cronEvent } from "../../../workspace/cron-observability.ts";
+import { checkPublications } from "../../../workspace/publishing.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -32,19 +33,23 @@ export async function GET(request: Request) {
     // entitlements, leases and workspace permissions at the database boundary.
     const tasks = [
       ["reports", () => runDueAgencyReports(db)],
-      ["fixes", () => advanceFixJobs(db)],
+      ["fixes", async () => ({ processed: await advanceFixJobs(db) })],
       ["verification", () => verifyHarnessReleases(db)],
       ["connections", () => syncDueConnections(db, config.baseURL)],
+      ["publications", () => checkPublications(db, config.baseURL)],
     ] as const;
     for (const [name, run] of tasks) {
+      const jobStarted = Date.now();
       try {
         const result = await run();
         results[name] = result ?? { completed: true };
-        if (result && typeof result === "object" && "failed" in result && Number(result.failed) > 0) failed = true;
+        const errors = "failed" in result && result.failed > 0;
+        if (errors) failed = true;
+        cronEvent(name, jobStarted, errors ? "failed" : "success", result);
       } catch {
         failed = true;
         results[name] = { error: "Job failed" };
-        console.error(`Scheduled ${name} job failed`);
+        cronEvent(name, jobStarted, "failed");
       }
     }
     cronEvent("operations", started, failed ? "failed" : "success");

@@ -41,7 +41,7 @@ export function integrationData(db:Client,userId:string,baseURL:string){
         return {hours:Number(row.hours),nextSync:Number(row.next_sync),failures:Number(row.failures),id:String(row.id),provider:String(row.provider) as Provider,target:String(row.target),lastSync,lastError,summary,busy,canImport};
       });
     },
-    async begin(agency:string,client:string,provider:Provider,input:string){
+    async begin(agency:string,client:string,provider:Provider,input:string,write=false){
       const config=providerConfig(provider,baseURL);if(!config||!providerSetup(provider,baseURL).ready)return null;
       const target=validTarget(provider,input),state=newNonce(),verifier=newNonce(),now=Date.now();
       const [,inserted]=await db.batch([
@@ -50,7 +50,7 @@ export function integrationData(db:Client,userId:string,baseURL:string){
           select ?,c.agency_id,c.id,?,?,?,?,? from co_clients c where c.agency_id=? and c.id=? and ${access("c","owner")}
           and not exists(select 1 from co_provider_connections x where (x.provider=? and x.target=?) or (x.agency_id=c.agency_id and x.client_id=c.id and x.provider=?)) on conflict do nothing`,args:[stateHash(state),userId,provider,target,verifier,now+600000,agency,client,userId,provider,target,provider]},
       ],"write");
-      return inserted.rowsAffected?authorizationURL(provider,target,config,state,verifier):null;
+      return inserted.rowsAffected?authorizationURL(provider,target,config,state,verifier,write):null;
     },
     async finish(provider:Provider,query:URLSearchParams,fetcher:typeof fetch=fetch):Promise<{agency:string;client:string;ok:boolean;reason?:string}|null>{
       const state=query.get("state")??"";if(!/^[A-Za-z0-9_-]{43}$/.test(state)||query.getAll("state").length!==1)return null;

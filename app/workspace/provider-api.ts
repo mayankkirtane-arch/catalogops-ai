@@ -50,10 +50,10 @@ export function decryptSecret(value:string,key:Buffer,context:string){
   return Buffer.concat([cipher.update(data),cipher.final()]).toString("utf8");
 }
 const callback=(p:Provider,c:Pick<ProviderConfig,"baseURL">)=>`${c.baseURL}/api/integrations/${p}/callback`;
-export function authorizationURL(p:Provider,target:string,c:ProviderConfig,state:string,verifier:string){
+export function authorizationURL(p:Provider,target:string,c:ProviderConfig,state:string,verifier:string,write=false){
   target=validTarget(p,target);
   const url=new URL(p==="merchant"?"https://accounts.google.com/o/oauth2/v2/auth":`https://${target}/admin/oauth/authorize`);
-  const params=p==="merchant"?{client_id:c.id,redirect_uri:callback(p,c),response_type:"code",scope,access_type:"offline",prompt:"consent",state,code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256"}:{client_id:c.id,scope:"read_products",redirect_uri:callback(p,c),state};
+  const params=p==="merchant"?{client_id:c.id,redirect_uri:callback(p,c),response_type:"code",scope,access_type:"offline",prompt:"consent",state,code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256"}:{client_id:c.id,scope:write && process.env.CATALOGOPS_SHOPIFY_PUBLISH_SHOP===target?"write_products":"read_products",redirect_uri:callback(p,c),state};
   for(const [k,v] of Object.entries(params))if(v!==undefined)url.searchParams.set(k,v);
   return url.href;
 }
@@ -67,7 +67,7 @@ export function verifyShopifyCallback(query:URLSearchParams,secret:string,expect
 
 export class ProviderRequestError extends Error {readonly status:number;constructor(status:number){super(`Provider request failed (${status}).`);this.status=status;}}
 type Fetcher=typeof fetch;
-async function json(url:string,init:RequestInit={},fetcher:Fetcher=fetch){
+export async function json(url:string,init:RequestInit={},fetcher:Fetcher=fetch){
   const response=await fetcher(url,{...init,redirect:"error",signal:AbortSignal.timeout(15000),cache:"no-store"});
   if(!response.ok)throw new ProviderRequestError(response.status);
   const reader=response.body?.getReader();if(!reader)throw new Error("Empty provider response.");
@@ -81,7 +81,8 @@ const array=(value:unknown)=>Array.isArray(value)?value:[];
 function token(payload:Record<string,unknown>,p:Provider,previous?:Credentials):Credentials{
   const access=str(payload.access_token), refresh=str(payload.refresh_token)||(p==="merchant"?previous?.refresh??"":"");
   const expiry=Number(payload.expires_in), scopes=str(payload.scope).split(/[ ,]+/);
-  if(!access||!refresh||!Number.isFinite(expiry)||expiry<=0||expiry>86400||(!previous&&!scopes.includes(p==="merchant"?scope:"read_products"))||(payload.scope&&!scopes.includes(p==="merchant"?scope:"read_products")))throw new Error("Incomplete or unauthorized provider credentials.");
+  const permitted=p==="merchant"?scopes.includes(scope):scopes.includes("read_products")||scopes.includes("write_products");
+  if(!access||!refresh||!Number.isFinite(expiry)||expiry<=0||expiry>86400||((!previous||payload.scope)&&!permitted))throw new Error("Incomplete or unauthorized provider credentials.");
   return {access,refresh,expires:Date.now()+expiry*1000};
 }
 export async function exchangeCode(p:Provider,target:string,c:ProviderConfig,code:string,verifier:string,fetcher:Fetcher=fetch){
@@ -155,4 +156,3 @@ export async function fetchProviderCatalog(p:Provider,target:string,access:strin
   const summary:ProviderSummary={products:productIds.size,variants:rows.length,issues:errors+warnings+unknown,errors,warnings,unknown,missingStatus,partial,items:issues,csvAvailable};
   return {summary,csv:csvAvailable?csv:null};
 }
-
