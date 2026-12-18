@@ -92,6 +92,7 @@ export function publishing(db:Client, uid:string, baseURL:string) {
       if (previous && previous.product_id!==live.productId) return "blocked";
       let id=proof;
       if (intent!=="verify") {
+        if (c.provider==="shopify" && live.draft!==true) return "draftRequired";
         if (live.title!==change.before) return "conflict";
         if (live.writable===false) return "permission";
         id=crypto.randomUUID();

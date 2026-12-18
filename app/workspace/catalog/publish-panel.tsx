@@ -7,6 +7,7 @@ const feedback={
   blocked:"Publication blocked. Refresh the page and check approval, access and pending changes.",
   refresh:"Sync the provider to refresh access before continuing.",
   permission:"Shopify product write permission is missing. Authorize the pilot shop for publishing.",
+  draftRequired:"No change sent. This pilot can only edit or restore titles on Shopify products with Draft status.",
   conflict:"The live title changed. Sync and review a fresh draft before publishing.",
   unavailable:"Could not check the live product. Confirm its identity, permissions and data source.",
   unconfirmed:"The result is uncertain. Check the live title again before taking further action.",
@@ -39,7 +40,7 @@ export async function PublishPanel({session,agency,client}:{
   }
   return <section className="workspace-card" id="publish">
     <h2>Publish a product title</h2>
-    <p>Owner access only. Start with a complete provider snapshot, edit one title and have a teammate approve the latest revision. Shopify products must have a single variant.</p>
+    <p>Owner access only. Start with a complete provider snapshot, edit one title and have a teammate approve the latest revision. Shopify products must be in Draft status with a single variant, including when restoring a title.</p>
     {data.proposals.length===0 && <p>No eligible title change. Sync the provider after each release.</p>}
     {data.proposals.map(p=><article className="monitor-card" key={p.connection}>
       <h3>{p.target} · Revision {p.revision}</h3>

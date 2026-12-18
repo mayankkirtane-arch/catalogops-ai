@@ -57,7 +57,7 @@ async function fixture(t,provider="shopify") {
   assert.ok(await reviewData(db,"owner").decide("a","c",version.id,"approved",""));
   const [proposal]=(await owner.view("a","c")).proposals;
   assert.ok(proposal);
-  const live={title:"Original",writes:[],scope:"write_products",lost:false,source};
+  const live={title:"Original",status:"DRAFT",writes:[],scope:"write_products",lost:false,source};
   async function fetcher(url,init) {
     const body=init.body?JSON.parse(init.body):{};
     if (init.method==="PATCH" || body.query?.startsWith("mutation")) {
@@ -68,7 +68,7 @@ async function fixture(t,provider="shopify") {
     }
     return reply(google?{...item,dataSource:live.source,productAttributes:{title:live.title}}:
       {data:{currentAppInstallation:{accessScopes:[{handle:live.scope}]},
-        productVariant:{id:variant,product:{id:product,title:live.title,variants:{nodes:[{id:variant}]}}}}});
+        productVariant:{id:variant,product:{id:product,title:live.title,status:body.query.includes("status")?live.status:undefined,variants:{nodes:[{id:variant}]}}}}});
   }
   const run=(intent="publish",proof=proposal.digest)=>owner.run("a","c","conn",intent,proof,fetcher);
   return {db,owner,draft,proposal,live,run,fetcher,csv:snapshot.csv};
@@ -98,6 +98,26 @@ test("Shopify publication requires independent approval, owner access, scope, li
   assert.equal(await run("rollback",entry.id),"blocked");
   assert.equal(await run(),"blocked");
   assert.equal(live.writes.length,2);
+});
+
+test("Shopify pilot checks current draft status before both publish and rollback",async t=>{
+  const {owner,live,run}=await fixture(t);
+  for (const status of ["ACTIVE","ARCHIVED","UNLISTED",null,undefined]) {
+    live.status=status;
+    assert.equal(await run(),"draftRequired");
+  }
+  assert.equal(live.writes.length,0);
+  assert.equal((await owner.view("a","c")).entries.length,0);
+  live.status="DRAFT";
+  assert.equal(await run(),"verified");
+  const [entry]=(await owner.view("a","c")).entries;
+  live.status="ACTIVE";
+  assert.equal(await run("rollback",entry.id),"draftRequired");
+  assert.equal(live.writes.length,1);
+  assert.equal(live.title,"Revised");
+  live.status="DRAFT";
+  assert.equal(await run("rollback",entry.id),"verified");
+  assert.equal(live.title,"Original");
 });
 
 test("Merchant PATCH targets the pinned API source and one field, uncertain writes only re-read",async t=>{
