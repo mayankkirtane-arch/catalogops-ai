@@ -18,14 +18,14 @@ const errors=new Map([
   ["error","This connection request expired or could not be verified. Start again from the client workspace."],
 ]);
 
-function SetupHelp({id,setup}:{id:Provider;setup:Setup}){
+function SetupHelp({id,setup,local}:{id:Provider;setup:Setup;local:boolean}){
   return <details className="provider-help">
-    <summary>Set up {id==="merchant"?"Google Merchant Center":"Shopify"} for local development</summary>
+    <summary>Set up {id==="merchant"?"Google Merchant Center":"Shopify"}</summary>
     {id==="merchant"?<p>In <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Google Cloud</a>, enable Merchant API, complete developer registration, and create a separate web OAuth client for catalog access.</p>:
     <p>In the <a href="https://dev.shopify.com/dashboard" target="_blank" rel="noreferrer">Shopify Dev Dashboard</a>, configure a standalone app with read_products access and enable the authorization code flow.</p>}
     {setup.needsHttps?<p>Configure a public HTTPS address for BETTER_AUTH_URL and open CatalogOps there before authorizing. Register the same address followed by <code>/api/integrations/shopify/callback</code>.</p>:
       <p>Register this redirect URL<br/><code>{setup.redirect}</code></p>}
-    {!!setup.missing.length&&<><p>Complete these entries in .env.local and restart the development server.</p>
+    {!!setup.missing.length&&<><p>{local?"Complete these entries in .env.local and restart the development server.":"The platform operator must add these variables to the Vercel Production environment, then redeploy."}</p>
       <ul>{setup.missing.map(name=><li key={name}><code>{name}</code></li>)}</ul></>}
     <small>Keep credentials on the server. Each client authorizes access through their provider.</small>
   </details>;
@@ -40,7 +40,7 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
     {providers.map(p=>{const c=connections.find(v=>v.provider===p.id);const s=c?.summary;return <article className="monitor-card" key={p.id}>
       <div className="provider-heading"><h3>{p.name}</h3><span className="outcome">{c?(c.busy?"Syncing":c.lastError?"Needs attention":"Connected"):setup[p.id].ready?"Ready to connect":"Setup required"}</span></div>
       <p>{p.id==="merchant"?"Read processed listings and see which issues Google reports for individual offers.":"Read products, prices and variants and run CatalogOps checks on the imported fields."}</p>
-      {!setup[p.id].ready&&(owner&&local?<SetupHelp id={p.id} setup={setup[p.id]}/>:<p>This integration is awaiting configuration by the platform operator.</p>)}
+      {!setup[p.id].ready&&(owner?<SetupHelp id={p.id} setup={setup[p.id]} local={local}/>:<p>This integration is awaiting configuration by the platform operator.</p>)}
       {!c&&owner&&!canConnect&&<p>Connection limit reached or unavailable on your plan.</p>}
       {!c&&owner&&canConnect&&setup[p.id].ready&&<WorkspaceForm action={connectProvider} label={`Authorize ${p.name}`}><input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/><input type="hidden" name="provider" value={p.id}/><label>{p.label}<input name="target" required maxLength={100} placeholder={p.placeholder}/></label></WorkspaceForm>}
       {!c&&!owner&&<p>An agency owner can authorize this provider.</p>}

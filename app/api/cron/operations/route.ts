@@ -4,6 +4,7 @@ import { connectTurso } from "../../../workspace/auth.ts";
 import { advanceFixJobs, verifyHarnessReleases } from "../../../workspace/fix-harness.ts";
 import { syncDueConnections } from "../../../workspace/provider-data.ts";
 import { runDueAgencyReports } from "../../../workspace/reporting.ts";
+import { cronEvent } from "../../../workspace/cron-observability.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
   const config = cloudConfig();
   if (!config) return new Response("Workspace is not configured", { status: 503, headers });
   const db = connectTurso(config.url, config.token);
+  const started = Date.now();
   const results: Record<string, unknown> = {};
   let failed = false;
   try {
@@ -45,6 +47,7 @@ export async function GET(request: Request) {
         console.error(`Scheduled ${name} job failed`);
       }
     }
+    cronEvent("operations", started, failed ? "failed" : "success");
     return Response.json(results, { status: failed ? 500 : 200, headers });
   } finally {
     db.close();
