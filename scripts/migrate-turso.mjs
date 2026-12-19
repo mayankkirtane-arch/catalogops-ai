@@ -49,6 +49,12 @@ try {
   await db.executeMultiple(await readFile(new URL("../turso/016_automation.sql", import.meta.url), "utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/017_publications.sql", import.meta.url),"utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/018_shopify_outputs.sql", import.meta.url),"utf8"));
+  const publicationColumns=await db.execute("pragma table_info(co_publications)");
+  if (!publicationColumns.rows.some(row=>row.name==="change_field")) {
+    const migration=await readFile(new URL("../turso/019_publication_fields.sql",import.meta.url),"utf8");
+    await db.executeMultiple("begin;\n"+migration+"\ncommit;");
+  }
+  await db.executeMultiple(await readFile(new URL("../turso/020_inventory_publications.sql",import.meta.url),"utf8"));
   console.log("Turso authentication and workspace schemas are ready.");
 } finally {
   db.close();
