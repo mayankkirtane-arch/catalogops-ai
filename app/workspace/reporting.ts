@@ -1,5 +1,6 @@
 import type { Client } from "@libsql/client";
 import { encodeCsv } from "../audit.ts";
+import { reportEmailStatement } from "./email-delivery.ts";
 
 type ClientRow = {id:string;name:string;total_clients:number;reports:number;open_issues:number;in_progress:number;resolved:number;active_feeds:number;paused_feeds:number;failed_feeds:number;unchecked_feeds:number;connections:number;synced_connections:number;failed_connections:number;latest_report:string|null;latest_check:number|null};
 type Summary = {clients:number;included:number;reports:number;openIssues:number;inProgress:number;resolved:number;activeFeeds:number;pausedFeeds:number;failedFeeds:number;uncheckedFeeds:number;connections:number;syncedConnections:number;failedConnections:number};
@@ -47,22 +48,23 @@ export function reportingData(db:Client,userId:string){return {
   async download(id:string){const r=await db.execute({sql:`select csv from co_agency_report_runs c where id=? and ${member("c")}`,args:[id,userId]});return typeof r.rows[0]?.csv==="string"?r.rows[0].csv:null;},
 };}
 
-export async function runAgencyReport(db:Client,agency:string,userId?:string,now=Date.now()){
+export async function runAgencyReport(db:Client,agency:string,userId?:string,now=Date.now(),email=false){
   const token=crypto.randomUUID();
   const claim=await db.execute({sql:`update co_report_schedules as c set lease_token=?,lease_until=? where agency_id=? and enabled=1 and lease_until<=? and exists(select 1 from co_entitlements e where e.agency_id=c.agency_id and e.scheduled=1) ${userId?`and ${member("c",true)} and not exists(select 1 from co_agency_report_runs r where r.agency_id=c.agency_id and r.completed_at>?)`:"and next_run<=?"} returning interval_hours`,args:[token,now+120000,agency,now,...(userId?[userId,now-60000]:[now])]});
   if(!claim.rows.length)return false;
   try{
-    const data=await snapshot(db,agency);const done=Math.max(now,Date.now());
+    const data=await snapshot(db,agency);const done=Math.max(now,Date.now());const report=crypto.randomUUID();
     const [saved]=await db.batch([
-      {sql:"insert into co_agency_report_runs(id,agency_id,completed_at,summary,csv) select ?,agency_id,?,?,? from co_report_schedules where agency_id=? and lease_token=?",args:[crypto.randomUUID(),done,JSON.stringify(data.summary),agencyReportCsv(data,done),agency,token]},
+      {sql:"insert into co_agency_report_runs(id,agency_id,completed_at,summary,csv) select ?,agency_id,?,?,? from co_report_schedules where agency_id=? and lease_token=?",args:[report,done,JSON.stringify(data.summary),agencyReportCsv(data,done),agency,token]},
+      ...(email&&!userId?[reportEmailStatement(agency,report,done)]:[]),
       {sql:"update co_report_schedules set next_run=?,lease_token=null,lease_until=0 where agency_id=? and lease_token=?",args:[done+Number(claim.rows[0].interval_hours)*3600000,agency,token]},
       {sql:"delete from co_agency_report_runs where agency_id=? and id not in(select id from co_agency_report_runs where agency_id=? order by completed_at desc,id desc limit 30)",args:[agency,agency]},
     ],"write");return saved.rowsAffected>0;
   }catch(error){await db.execute({sql:"update co_report_schedules set lease_token=null,lease_until=0,next_run=? where agency_id=? and lease_token=?",args:[Math.max(now,Date.now())+60000,agency,token]});throw error;}
 }
 
-export async function runDueAgencyReports(db:Client,now=Date.now()){
+export async function runDueAgencyReports(db:Client,now=Date.now(),email=false){
   const due=await db.execute({sql:"select s.agency_id from co_report_schedules s join co_entitlements e on e.agency_id=s.agency_id where s.enabled=1 and s.next_run<=? and s.lease_until<=? and e.scheduled=1 order by s.next_run limit 10",args:[now,now]});
-  const outcomes=await Promise.allSettled(due.rows.map(r=>runAgencyReport(db,String(r.agency_id),undefined,now)));
+  const outcomes=await Promise.allSettled(due.rows.map(r=>runAgencyReport(db,String(r.agency_id),undefined,now,email)));
   return {generated:outcomes.filter(r=>r.status==="fulfilled"&&r.value).length,failed:outcomes.filter(r=>r.status==="rejected").length};
 }

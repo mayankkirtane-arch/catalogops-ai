@@ -1,9 +1,9 @@
-type CronName = "feeds" | "operations" | "reports" | "fixes" | "verification" | "connections" | "publications";
+type CronName = "feeds" | "operations" | "reports" | "fixes" | "verification" | "connections" | "publications" | "email";
 
 // Log only operational metadata. Never include request headers, URLs or provider errors.
 export function cronEvent(name:CronName, started:number, outcome:"success"|"failed", counts?:Record<string,number>) {
   const safeCounts:Record<string,number> = {};
-  for (const key of ["checked","failed","synced","generated","processed"]) {
+  for (const key of ["checked","failed","synced","generated","processed","sent"]) {
     const value=counts?.[key];
     if (typeof value === "number" && Number.isSafeInteger(value) && value>=0) safeCounts[key]=value;
   }
