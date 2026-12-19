@@ -5,7 +5,7 @@ import { destination, titleAPI, titleChange, type TitleChange } from "./publish-
 type Connection={id:string;provider:Provider;target:string;credentials:string;last_sync:number;csv:string;
   approved:string|null;revision:number|null;lease_until:number};
 type Entry={id:string;connection_id:string;provider:Provider;target:string;source:string;item:string;product_id:string;
-  revision:number;before_title:string;after_title:string;actor:string;created_at:number;verified_at:number|null;rollback_of:string|null};
+  revision:number;before_title:string;after_title:string;actor:string;created_at:number;verified_at:number|null;rollback_of:string|null;change_field:"title"|"price";currency:string};
 type Intent="publish"|"rollback"|"verify";
 const access=`exists(select 1 from co_members m where m.agency_id=c.agency_id and m.user_id=? and m.role='owner')
   and exists(select 1 from co_entitlements e where e.agency_id=c.agency_id and e.connections>0)`;
@@ -72,7 +72,8 @@ export function publishing(db:Client, uid:string, baseURL:string) {
       if (undo ? (!previous.verified_at || previous.rollback_of) : previous.verified_at) return "blocked";
       revision=previous.revision;
       change={item:previous.item,source:previous.source,
-        before:undo?previous.after_title:previous.before_title,after:undo?previous.before_title:previous.after_title};
+        before:undo?previous.after_title:previous.before_title,after:undo?previous.before_title:previous.after_title,
+        ...(previous.change_field==="price"?{field:"price" as const,currency:previous.currency}:{})};
     }
     const config=providerConfig(c.provider,baseURL);
     if (!config) return "blocked";
@@ -100,8 +101,8 @@ export function publishing(db:Client, uid:string, baseURL:string) {
         // Reserve the exact change before sending it. A lost response must never cause a second write.
         const saved=await db.execute({sql:`insert into co_publications
           (id,agency_id,client_id,connection_id,provider,target,source,item,product_id,revision,actor,
-           before_title,after_title,created_at,rollback_of)
-          select ?,c.agency_id,c.client_id,c.id,c.provider,c.target,?,?,?,?,?,?,?,?,?
+           before_title,after_title,created_at,rollback_of,change_field,currency)
+          select ?,c.agency_id,c.client_id,c.id,c.provider,c.target,?,?,?,?,?,?,?,?,?,?,?
           from co_provider_connections c where c.id=? and c.agency_id=? and c.client_id=?
           and c.lease_until=? and c.lease_until>? and ${access}
           and (case when ?='publish' then
@@ -111,7 +112,7 @@ export function publishing(db:Client, uid:string, baseURL:string) {
           else ?=(select id from co_publications where agency_id=c.agency_id and client_id=c.client_id
             and provider=c.provider order by created_at desc,rowid desc limit 1) end)
           on conflict do nothing`,
-          args:[id,change.source,change.item,live.productId,revision,uid,change.before,change.after,now,previous?.id??null,
+          args:[id,change.source,change.item,live.productId,revision,uid,change.before,change.after,now,previous?.id??null,change.field??"title",change.currency??"",
             c.id,agency,client,until,now+30000,uid,intent,revision,previous?.id??null]});
         if (!saved.rowsAffected) return "blocked";
         recorded=true;
