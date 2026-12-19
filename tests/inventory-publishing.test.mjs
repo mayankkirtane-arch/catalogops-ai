@@ -12,7 +12,7 @@ const shop="pilot.myshopify.com",variant="gid://shopify/ProductVariant/91",item=
 const location="gid://shopify/Location/42",key=Buffer.alloc(32,8),base="https://example.com";
 test("production publishing migrations are repeatable and reject partial schema",async t=>{
   const db=createClient({url:"file::memory:"});t.after(()=>db.close());
-  await db.executeMultiple("create table co_publications(id text); create table co_clients(agency_id text,id text,unique(agency_id,id));");
+  await db.executeMultiple("create table co_publications(id text); create table co_clients(agency_id text,id text,unique(agency_id,id)); create table co_provider_oauth(state_hash text); create table co_provider_connections(id text);");
   await migratePublishing(db);await migratePublishing(db);
   const columns=await db.execute("pragma table_info(co_publications)");
   assert.ok(columns.rows.some(r=>r.name==="change_field"));assert.ok(columns.rows.some(r=>r.name==="currency"));
@@ -140,4 +140,23 @@ test("unexpected non-null mutation quantities remain unconfirmed",async ()=>{
   const fetcher=async ()=>Response.json({data:{inventorySetQuantities:{userErrors:[],
     inventoryAdjustmentGroup:{changes:[{name:"available",quantityAfterChange:99}]}}}});
   await assert.rejects(inventoryAPI(shop,"access",fetcher).set(item,location,10,15,crypto.randomUUID()));
+});
+
+test("client inventory requires both platform enablement and recorded client consent",async t=>{
+  const {owner,db,fetcher}=await fixture(t);
+  const oldFlag=process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED;
+  process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP="different.myshopify.com";
+  try {
+    process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED="true";
+    assert.equal(await owner.lookup(agency,client,variant,fetcher),null);
+    await db.execute("update co_provider_connections set inventory_enabled=1");
+    assert.ok(await owner.lookup(agency,client,variant,fetcher));
+    assert.equal(await owner.lookup(agency,"33333333-3333-4333-8333-333333333333",variant,fetcher),null);
+    process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED="false";
+    assert.equal(await owner.lookup(agency,client,variant,fetcher),null);
+  } finally {
+    process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP=shop;
+    if(oldFlag===undefined) delete process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED;
+    else process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED=oldFlag;
+  }
 });
