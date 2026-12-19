@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
+    "db:check": "node scripts/check-workspace-schema.mjs",
     "db:migrate": "node scripts/migrate-turso.mjs",
     "monitor:worker": "node scripts/monitor-worker.mjs",
     "monitor:once": "node scripts/monitor-worker.mjs --once"
