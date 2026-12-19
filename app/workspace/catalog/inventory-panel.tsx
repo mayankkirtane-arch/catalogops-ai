@@ -1,3 +1,4 @@
+import { clientInventoryEnabled } from "../provider-api";
 import { WorkspaceForm } from "../forms";
 import { actOnInventory } from "../inventory-actions";
 import { InventoryLookup } from "./inventory-lookup";
@@ -13,8 +14,8 @@ export async function InventoryPanel({session,agency,client,owner}:{
   }
   return <section className="workspace-card" id="inventory-publish">
     <h2>Shopify inventory publishing</h2>
-    <p>For the configured pilot shop only. Draft products, tracked inventory and active locations are required. Each proposal changes one location by at most 100 units and expires after one hour.</p>
-    {owner && (process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP
+    <p>Authorized stores only. Draft products, tracked inventory and active locations are required. Each proposal changes one location by at most 100 units and expires after one hour.</p>
+    {owner && ((clientInventoryEnabled() || process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP)
       ? <InventoryLookup agency={agency} client={client}/>
       : <p>Inventory publishing is disabled until the platform operator configures the pilot shop and reconnects with inventory permission.</p>)}
     {rows.map(p=><article className="monitor-card" key={p.id}>
