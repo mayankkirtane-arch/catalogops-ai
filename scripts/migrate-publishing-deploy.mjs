@@ -1,3 +1,4 @@
+import { migrateClientInventory } from "./migrate-client-inventory.mjs";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@libsql/client";
 import { pathToFileURL } from "node:url";
@@ -20,6 +21,7 @@ export async function migratePublishing(db) {
   const sql=await Promise.all(files.map(file=>readFile(new URL("../turso/"+file,import.meta.url),"utf8")));
   await db.executeMultiple("begin;\n"+sql.join("\n")+"\ncommit;");
   await migrateInventoryPilot(db);
+  await migrateClientInventory(db);
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && process.env.VERCEL_ENV==="production") {

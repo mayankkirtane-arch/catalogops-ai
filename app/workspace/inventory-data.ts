@@ -1,9 +1,9 @@
 import type { Client } from "@libsql/client";
-import { decryptCredentials, providerConfig } from "./provider-api.ts";
+import { clientInventoryEnabled, decryptCredentials, providerConfig } from "./provider-api.ts";
 import { inventoryAPI, validQuantity, validVariant } from "./inventory-api.ts";
 import { parseFeed } from "../catalog.ts";
 
-type Connection={id:string;target:string;credentials:string;csv:string};
+type Connection={id:string;target:string;credentials:string;csv:string;inventory_enabled:number};
 type Proposal={id:string;connection_id:string;shop:string;variant_id:string;item_id:string;location_id:string;
   location_name:string;before_qty:number;after_qty:number;creator:string;reviewer:string|null;status:string;
   pilot_test:number;operation:"publish"|"restore";operation_key:string|null;created_at:number;updated_at:number};
@@ -15,13 +15,13 @@ const uuid=(v:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export function inventoryData(db:Client,uid:string,baseURL:string) {
   async function connection(agency:string,client:string,fetcher:typeof fetch) {
     if (!uuid(agency)||!uuid(client)) return null;
-    const result=await db.execute({sql:`select c.id,c.target,c.credentials,c.csv from co_provider_connections c
+    const result=await db.execute({sql:`select c.id,c.target,c.credentials,c.csv,c.inventory_enabled from co_provider_connections c
       where c.agency_id=? and c.client_id=? and c.provider='shopify' and ${owner("c")}
       and c.last_error is null and c.lease_until<=? and json_extract(c.summary,'$.partial')=0
       and exists(select 1 from co_entitlements e where e.agency_id=c.agency_id and e.connections>0)`,
       args:[agency,client,uid,Date.now()]});
     const c=result.rows[0] as unknown as Connection|undefined;
-    if (!c || !enabled(c.target) || !c.csv) return null;
+    if (!c || !(enabled(c.target) || (clientInventoryEnabled() && c.inventory_enabled===1)) || !c.csv) return null;
     const config=providerConfig("shopify",baseURL);
     if (!config) return null;
     const credentials=decryptCredentials(c.credentials,config.key,JSON.stringify([agency,client,"shopify",c.target]));
@@ -40,7 +40,7 @@ export function inventoryData(db:Client,uid:string,baseURL:string) {
     const found=await lookup(agency,client,variant,fetcher);
     const level=found?.locations.find(l=>l.id===location);
     if (!found || !level || level.quantity!==before || !validQuantity(level.quantity,after)) return false;
-    if (pilotTest && (!found.singleDraft || found.locations.length!==1 || before!==0 || after!==1)) return false;
+    if (pilotTest && (!enabled(found.shop) || !found.singleDraft || found.locations.length!==1 || before!==0 || after!==1)) return false;
     const now=Date.now();
     const saved=await db.execute({sql:`insert into co_inventory_publications
       (id,agency_id,client_id,connection_id,shop,variant_id,item_id,location_id,location_name,
@@ -72,7 +72,7 @@ export function inventoryData(db:Client,uid:string,baseURL:string) {
     const result=await db.execute({sql:`select p.* from co_inventory_publications p where id=? and agency_id=? and client_id=?
       and ${owner("p")}`,args:[id,agency,client,uid]});
     const p=result.rows[0] as unknown as Proposal|undefined;
-    if (!p || !enabled(p.shop)) return false;
+    if (!p) return false;
     // Verification never resends a mutation, including after a lost response.
     if (intent==="verify") {
       if (!["uncertain","publishing","restoring"].includes(p.status) || now-p.updated_at<60000) return false;

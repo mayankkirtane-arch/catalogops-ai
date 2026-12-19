@@ -12,7 +12,7 @@ const shop="pilot.myshopify.com",variant="gid://shopify/ProductVariant/91",item=
 const location="gid://shopify/Location/42",key=Buffer.alloc(32,8),base="https://example.com";
 test("production publishing migrations are repeatable and reject partial schema",async t=>{
   const db=createClient({url:"file::memory:"});t.after(()=>db.close());
-  await db.executeMultiple("create table co_publications(id text); create table co_clients(agency_id text,id text,unique(agency_id,id));");
+  await db.executeMultiple("create table co_publications(id text); create table co_clients(agency_id text,id text,unique(agency_id,id)); create table co_provider_oauth(state_hash text); create table co_provider_connections(id text);");
   await migratePublishing(db);await migratePublishing(db);
   const columns=await db.execute("pragma table_info(co_publications)");
   assert.ok(columns.rows.some(r=>r.name==="change_field"));assert.ok(columns.rows.some(r=>r.name==="currency"));
@@ -30,14 +30,14 @@ async function fixture(t) {
     create table co_members(agency_id text,user_id text,role text);
     create table co_entitlements(agency_id text,connections integer);
     create table co_provider_connections(id text,agency_id text,client_id text,provider text,target text,
-      credentials text,csv text,last_error text,lease_until integer,summary text);
+      credentials text,csv text,last_error text,lease_until integer,summary text,inventory_enabled integer default 0);
     insert into co_clients values('${agency}','${client}');
     insert into co_members values('${agency}','owner','owner'),('${agency}','editor','editor'),('${agency}','viewer','viewer');
     insert into co_entitlements values('${agency}',1);`);
   await db.executeMultiple(await readFile(new URL("../turso/020_inventory_publications.sql",import.meta.url),"utf8"));
   const credentials=encryptCredentials({access:"access",refresh:"refresh",expires:Date.now()+3600000},key,
     JSON.stringify([agency,client,"shopify",shop]));
-  await db.execute({sql:"insert into co_provider_connections values('conn',?,?,'shopify',?,?,?,null,0,?)",
+  await db.execute({sql:"insert into co_provider_connections values('conn',?,?,'shopify',?,?,?,null,0,?,0)",
     args:[agency,client,shop,credentials,`Handle,Title,Variant Price,Provider variant ID,Product status\nhat,Hat,12.00,${variant},DRAFT\n`,
       JSON.stringify({partial:false})]});
   const live={quantity:10,status:"DRAFT",scope:"write_inventory",writes:[],lost:false};
@@ -140,4 +140,23 @@ test("unexpected non-null mutation quantities remain unconfirmed",async ()=>{
   const fetcher=async ()=>Response.json({data:{inventorySetQuantities:{userErrors:[],
     inventoryAdjustmentGroup:{changes:[{name:"available",quantityAfterChange:99}]}}}});
   await assert.rejects(inventoryAPI(shop,"access",fetcher).set(item,location,10,15,crypto.randomUUID()));
+});
+
+test("client inventory requires both platform enablement and recorded client consent",async t=>{
+  const {owner,db,fetcher}=await fixture(t);
+  const oldFlag=process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED;
+  process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP="different.myshopify.com";
+  try {
+    process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED="true";
+    assert.equal(await owner.lookup(agency,client,variant,fetcher),null);
+    await db.execute("update co_provider_connections set inventory_enabled=1");
+    assert.ok(await owner.lookup(agency,client,variant,fetcher));
+    assert.equal(await owner.lookup(agency,"33333333-3333-4333-8333-333333333333",variant,fetcher),null);
+    process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED="false";
+    assert.equal(await owner.lookup(agency,client,variant,fetcher),null);
+  } finally {
+    process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP=shop;
+    if(oldFlag===undefined) delete process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED;
+    else process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED=oldFlag;
+  }
 });
