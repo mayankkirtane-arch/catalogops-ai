@@ -1,5 +1,5 @@
 import { WorkspaceForm } from "./forms";
-import { connectWoo,syncWoo,disconnectWoo,importWoo } from "./woo-actions";
+import { authorizeWoo,syncWoo,disconnectWoo,importWoo } from "./woo-actions";
 import type { wooData } from "./woo-data";
 type Connection=Awaited<ReturnType<ReturnType<typeof wooData>["list"]>>;
 
@@ -8,14 +8,12 @@ export function WooPanel({agency,client,connection,owner,canWrite,canConnect,rev
 }){
   return <article className="monitor-card">
     <div className="provider-heading"><h3>WooCommerce</h3><span className="outcome">{connection?"Connected":configured?"Ready to connect":"Setup required"}</span></div>
-    <p>Connect a WooCommerce store using a merchant-approved REST API key. CatalogOps reads products and variations into a draft for review.</p>
-    {!connection&&owner&&configured&&canConnect&&<WorkspaceForm action={connectWoo} label="Connect and sync WooCommerce">
+    <p>Connect your store and approve read-only access in WooCommerce. CatalogOps imports products and variations for review.</p>
+    {!connection&&owner&&configured&&canConnect&&<WorkspaceForm action={authorizeWoo} label="Connect WooCommerce">
       <input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/>
       <label>Store HTTPS address<input name="origin" type="url" required placeholder="https://store.example.com" maxLength={253}/></label>
       <label>Store currency (ISO code)<input name="currency" required minLength={3} maxLength={3} placeholder="INR"/></label>
-      <label>Consumer key<input name="key" type="password" autoComplete="off" required maxLength={43}/></label>
-      <label>Consumer secret<input name="secret" type="password" autoComplete="off" required maxLength={43}/></label>
-      <small>Use a read-only key from WooCommerce → Settings → Advanced → REST API.</small>
+      <small>You’ll be redirected to your WooCommerce admin to approve read-only access.</small>
     </WorkspaceForm>}
     {!configured&&!connection&&<p>Platform operator: configure INTEGRATION_ENCRYPTION_KEY before connecting.</p>}
     {!connection&&owner&&!canConnect&&<p>Connection limit reached.</p>}
