@@ -1,3 +1,4 @@
+import { clientInventoryEnabled } from "./provider-api";
 import { WorkspaceForm } from "./forms";
 import { connectProvider,disconnectProvider,syncProvider,scheduleSync } from "./actions";
 import type { integrationData } from "./provider-data";
@@ -46,8 +47,8 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
         {p.id==="shopify" && process.env.CATALOGOPS_SHOPIFY_PUBLISH_SHOP && <label>
           <input type="checkbox" name="requestWrite" value="yes"/> Request product write access for the configured pilot shop. Leave unchecked for read-only access.
         </label>}
-        {p.id==="shopify" && process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP && <label>
-          <input type="checkbox" name="requestInventory" value="yes"/> Request inventory write and location access for the configured pilot shop.
+        {p.id==="shopify" && (clientInventoryEnabled() || process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP) && <label>
+          <input type="checkbox" name="requestInventory" value="yes"/> Request inventory write and location access for this client’s authorized store.
         </label>}
       </WorkspaceForm>}
       {!c&&!owner&&<p>An agency owner can authorize this provider.</p>}
