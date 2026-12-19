@@ -50,11 +50,26 @@ export function decryptSecret(value:string,key:Buffer,context:string){
   return Buffer.concat([cipher.update(data),cipher.final()]).toString("utf8");
 }
 const callback=(p:Provider,c:Pick<ProviderConfig,"baseURL">)=>`${c.baseURL}/api/integrations/${p}/callback`;
+export const clientInventoryEnabled=()=>process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED==="true";
+export const inventoryConsentAllowed=(target:string)=>Boolean(target &&
+  (process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP===target || clientInventoryEnabled()));
+
+export async function verifyShopifyInventoryAccess(target:string,access:string,fetcher:typeof fetch=fetch) {
+  target=validTarget("shopify",target);
+  const response=await json("https://"+target+"/admin/api/2026-07/graphql.json",{
+    method:"POST",headers:{"X-Shopify-Access-Token":access,"Content-Type":"application/json"},
+    body:JSON.stringify({query:"query InventoryConsent { currentAppInstallation { accessScopes { handle } } }"}),
+  },fetcher);
+  if (response.errors) return false;
+  const data=asObject(response.data), installation=asObject(data.currentAppInstallation);
+  return array(installation.accessScopes).some(s=>str(asObject(s).handle)==="write_inventory");
+}
+
 export function authorizationURL(p:Provider,target:string,c:ProviderConfig,state:string,verifier:string,write=false,inventory=false){
   target=validTarget(p,target);
   const url=new URL(p==="merchant"?"https://accounts.google.com/o/oauth2/v2/auth":`https://${target}/admin/oauth/authorize`);
   const scopes=[write && process.env.CATALOGOPS_SHOPIFY_PUBLISH_SHOP===target?"write_products":"read_products"];
-  if(inventory && process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP===target) scopes.push("write_inventory","read_locations");
+  if(p==="shopify" && inventory && inventoryConsentAllowed(target)) scopes.push("write_inventory","read_locations");
   const params=p==="merchant"?{client_id:c.id,redirect_uri:callback(p,c),response_type:"code",scope,access_type:"offline",prompt:"consent",state,code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256"}:{client_id:c.id,scope:scopes.join(","),redirect_uri:callback(p,c),state};
   for(const [k,v] of Object.entries(params))if(v!==undefined)url.searchParams.set(k,v);
   return url.href;
