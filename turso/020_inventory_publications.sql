@@ -13,6 +13,7 @@ create table if not exists co_inventory_publications (
   creator text not null,
   reviewer text,
   status text not null check(status in ('pending','approved','publishing','verified','restoring','restored','uncertain','conflict','cancelled')),
+  pilot_test integer not null default 0 check(pilot_test in (0,1)),
   operation text not null default 'publish' check(operation in ('publish','restore')),
   operation_key text,
   created_at integer not null,

@@ -6,7 +6,7 @@ import { parseFeed } from "../catalog.ts";
 type Connection={id:string;target:string;credentials:string;csv:string};
 type Proposal={id:string;connection_id:string;shop:string;variant_id:string;item_id:string;location_id:string;
   location_name:string;before_qty:number;after_qty:number;creator:string;reviewer:string|null;status:string;
-  operation:"publish"|"restore";operation_key:string|null;created_at:number;updated_at:number};
+  pilot_test:number;operation:"publish"|"restore";operation_key:string|null;created_at:number;updated_at:number};
 const owner=(alias:string)=>`exists(select 1 from co_members m where m.agency_id=${alias}.agency_id and m.user_id=? and m.role='owner')`;
 const writer=(alias:string)=>`exists(select 1 from co_members m where m.agency_id=${alias}.agency_id and m.user_id=? and m.role in ('owner','editor'))`;
 const enabled=(shop:string)=>!!shop && process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP===shop;
@@ -34,20 +34,21 @@ export function inventoryData(db:Client,uid:string,baseURL:string) {
     if (!remote) return null;
     const feed=parseFeed(remote.c.csv), id=feed.headers.indexOf("Provider variant ID"), status=feed.headers.indexOf("Product status");
     if (id<0 || status<0 || !feed.records.some(r=>r.values[id]===variant && r.values[status]==="DRAFT")) return null;
-    return {...await remote.api.levels(variant),connection:remote.c.id,shop:remote.c.target};
+    return {...await remote.api.levels(variant),singleDraft:feed.records.length===1,connection:remote.c.id,shop:remote.c.target};
   }
-  async function propose(agency:string,client:string,variant:string,location:string,before:number,after:number,fetcher:typeof fetch=fetch) {
+  async function propose(agency:string,client:string,variant:string,location:string,before:number,after:number,fetcher:typeof fetch=fetch,pilotTest=false) {
     const found=await lookup(agency,client,variant,fetcher);
     const level=found?.locations.find(l=>l.id===location);
     if (!found || !level || level.quantity!==before || !validQuantity(level.quantity,after)) return false;
+    if (pilotTest && (!found.singleDraft || found.locations.length!==1 || before!==0 || after!==1)) return false;
     const now=Date.now();
     const saved=await db.execute({sql:`insert into co_inventory_publications
       (id,agency_id,client_id,connection_id,shop,variant_id,item_id,location_id,location_name,
-       before_qty,after_qty,creator,status,created_at,updated_at)
-      select ?,c.agency_id,c.client_id,c.id,c.target,?,?,?,?,?,?,?,'pending',?,?
+       before_qty,after_qty,creator,status,created_at,updated_at,pilot_test)
+      select ?,c.agency_id,c.client_id,c.id,c.target,?,?,?,?,?,?,?,'pending',?,?,?
       from co_provider_connections c where c.id=? and c.agency_id=? and c.client_id=? and ${owner("c")}
       on conflict do nothing`,
-      args:[crypto.randomUUID(),variant,found.item,location,level.name,level.quantity,after,uid,now,now,found.connection,agency,client,uid]});
+      args:[crypto.randomUUID(),variant,found.item,location,level.name,level.quantity,after,uid,now,now,Number(pilotTest),found.connection,agency,client,uid]});
     return saved.rowsAffected===1;
   }
   async function list(agency:string,client:string) {
@@ -101,7 +102,8 @@ export function inventoryData(db:Client,uid:string,baseURL:string) {
     try {
       const live=await remote.api.levels(p.variant_id);
       const before=restore?p.after_qty:p.before_qty, after=restore?p.before_qty:p.after_qty;
-      if (live.item!==p.item_id || live.locations.find(l=>l.id===p.location_id)?.quantity!==before) {
+      if ((p.pilot_test && (live.locations.length!==1 || p.before_qty!==0 || p.after_qty!==1)) ||
+          live.item!==p.item_id || live.locations.find(l=>l.id===p.location_id)?.quantity!==before) {
         await finish(restore?"verified":"conflict"); return false;
       }
       sent=true;
