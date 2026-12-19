@@ -153,3 +153,22 @@ test("tenant-scoped OAuth state, owner access, encrypted storage, replay rejecti
   await db.execute("update co_provider_connections set summary=json_set(summary,'$.partial',1)");
   assert.equal(await catalog.importProvider("agency","client",1,connected.id,connected.lastSync),false);
 });
+
+test("client inventory OAuth requires opt-in and a verified Shopify scope",async ()=>{
+  const keys=["CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED","CATALOGOPS_SHOPIFY_INVENTORY_SHOP"];
+  const old=keys.map(k=>process.env[k]);
+  try {
+    delete process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP;
+    delete process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED;
+    const url=(opt)=>new URL(authorizationURL("shopify","client.myshopify.com",config,"state","verifier",false,opt));
+    assert.equal(url(true).searchParams.get("scope"),"read_products");
+    process.env.CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED="true";
+    assert.equal(url(false).searchParams.get("scope"),"read_products");
+    assert.equal(url(true).searchParams.get("scope"),"read_products,write_inventory,read_locations");
+    const {verifyShopifyInventoryAccess}=await import("../app/workspace/provider-api.ts");
+    assert.equal(await verifyShopifyInventoryAccess("client.myshopify.com","token",async()=>reply({data:{currentAppInstallation:{accessScopes:[{handle:"read_inventory"}]}}})),false);
+    assert.equal(await verifyShopifyInventoryAccess("client.myshopify.com","token",async()=>reply({data:{currentAppInstallation:{accessScopes:[{handle:"write_inventory"}]}}})),true);
+  } finally {
+    keys.forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i];});
+  }
+});
