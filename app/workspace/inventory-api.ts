@@ -1,7 +1,8 @@
 import { json, validTarget } from "./provider-api.ts";
 
 export class InventoryLookupError extends Error {
-  constructor(public reason:"permission"|"draft"|"tracking"|"locations"|"provider") { super(reason); }
+  readonly reason:"permission"|"draft"|"tracking"|"locations"|"provider";
+  constructor(reason:"permission"|"draft"|"tracking"|"locations"|"provider") { super(reason); this.reason=reason; }
 }
 
 const variantPattern=/^gid:\/\/shopify\/ProductVariant\/[1-9]\d*$/;
