@@ -1,12 +1,27 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { signedInWorkspace } from "./server";
+import { cloudServer } from "./server";
+import { cloudConfig } from "./config";
+import { beginWooAuthorization } from "./woo-authorization";
+import { redirect } from "next/navigation";
 
 type Result={message:string;error?:boolean};
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const value=(f:FormData,k:string)=>typeof f.get(k)==="string"?String(f.get(k)).trim():"";
 const fail=(message:string):Result=>({message,error:true});
 const refresh=()=>{revalidatePath("/workspace");revalidatePath("/workspace/catalog");};
+
+export async function authorizeWoo(_:Result,f:FormData):Promise<Result>{
+  const agency=value(f,"agency"),client=value(f,"client"),session=await signedInWorkspace(),db=cloudServer()?.db,config=cloudConfig();
+  if(!uuid.test(agency)||!uuid.test(client)||!session||!db||!config)return fail("Sign in first.");
+  let url:string|null;
+  try{
+    url=await beginWooAuthorization(db,session.user.id,agency,client,value(f,"origin"),value(f,"currency").toUpperCase(),config.baseURL);
+  }catch{return fail("Check the public HTTPS store address, currency and integration setup.");}
+  if(!url)return fail("Check owner access and connection limits.");
+  redirect(url);
+}
 
 export async function connectWoo(_:Result,f:FormData):Promise<Result>{
   const agency=value(f,"agency"),client=value(f,"client");

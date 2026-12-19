@@ -24,7 +24,7 @@ function Assignee({ team, selected }: { team: TeamMember[]; selected?: string | 
   </select></label>;
 }
 
-export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ agency?: string; client?: string; google?: string; integration?: string; activity?: string; activityStatus?: string; issue?: string; attentionClient?: string; attentionAssignee?: string }> }) {
+export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ agency?: string; client?: string; google?: string; integration?: string; woo?: string; activity?: string; activityStatus?: string; issue?: string; attentionClient?: string; attentionAssignee?: string }> }) {
   const query = await searchParams;
   const config = cloudConfig();
   if (!config) return <main className="workspace">
@@ -194,6 +194,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
           <MonitorPanel owner={role==="owner"} baseURL={config.baseURL} agency={agency.id} client={selected.id} monitors={monitors} canWrite={canWrite} canAdd={Boolean(plan&&plan.used.monitors<plan.limits.monitors)} minHours={plan?.limits.minHours??24}/>
           {prioritySettings && <PrioritySettings settings={prioritySettings} agency={agency.id} client={selected.id}/>}
           <IntegrationPanel minHours={plan?.limits.minHours??24} agency={agency.id} client={selected.id} connections={connections} owner={role==="owner"} canWrite={canWrite} canConnect={Boolean(plan&&plan.used.connections<plan.limits.connections)} status={query.integration} setup={{merchant:providerSetup("merchant",config.baseURL),shopify:providerSetup("shopify",config.baseURL)}}/>
+          {query.woo&&<p role={query.woo==="connected"?"status":"alert"}>{query.woo==="connected"?"WooCommerce connected and synced.":"WooCommerce connection was not completed. Sign in and try again."}</p>}
           <WooPanel agency={agency.id} client={selected.id} connection={wooConnection} owner={role==="owner"} canWrite={canWrite}
             canConnect={Boolean(plan&&plan.used.connections<plan.limits.connections)} revision={currentDraft?.revision??0}
             configured={/^[a-f0-9]{64}$/i.test(process.env.INTEGRATION_ENCRYPTION_KEY?.trim()??"")}/>
