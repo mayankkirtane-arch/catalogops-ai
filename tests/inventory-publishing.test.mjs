@@ -30,14 +30,14 @@ async function fixture(t) {
     create table co_members(agency_id text,user_id text,role text);
     create table co_entitlements(agency_id text,connections integer);
     create table co_provider_connections(id text,agency_id text,client_id text,provider text,target text,
-      credentials text,csv text,last_error text,lease_until integer,summary text);
+      credentials text,csv text,last_error text,lease_until integer,summary text,inventory_enabled integer default 0);
     insert into co_clients values('${agency}','${client}');
     insert into co_members values('${agency}','owner','owner'),('${agency}','editor','editor'),('${agency}','viewer','viewer');
     insert into co_entitlements values('${agency}',1);`);
   await db.executeMultiple(await readFile(new URL("../turso/020_inventory_publications.sql",import.meta.url),"utf8"));
   const credentials=encryptCredentials({access:"access",refresh:"refresh",expires:Date.now()+3600000},key,
     JSON.stringify([agency,client,"shopify",shop]));
-  await db.execute({sql:"insert into co_provider_connections values('conn',?,?,'shopify',?,?,?,null,0,?)",
+  await db.execute({sql:"insert into co_provider_connections values('conn',?,?,'shopify',?,?,?,null,0,?,0)",
     args:[agency,client,shop,credentials,`Handle,Title,Variant Price,Provider variant ID,Product status\nhat,Hat,12.00,${variant},DRAFT\n`,
       JSON.stringify({partial:false})]});
   const live={quantity:10,status:"DRAFT",scope:"write_inventory",writes:[],lost:false};
