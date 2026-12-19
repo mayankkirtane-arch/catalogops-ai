@@ -7,13 +7,14 @@
   },
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build --webpack",
+    "build": "node scripts/migrate-publishing-deploy.mjs && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "db:check": "node scripts/check-workspace-schema.mjs",
     "db:migrate": "node scripts/migrate-turso.mjs",
+    "db:check": "node scripts/check-workspace-schema.mjs",
+    "feed:probe": "node scripts/probe-feed.mjs",
     "monitor:worker": "node scripts/monitor-worker.mjs",
     "monitor:once": "node scripts/monitor-worker.mjs --once"
   },
