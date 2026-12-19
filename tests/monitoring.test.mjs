@@ -54,6 +54,7 @@ test("due worker isolates tenants, leases concurrent runs, preserves baseline on
   await db.executeMultiple("insert into co_agencies(id,name) values('agency','A'); insert into co_members values('agency','owner','owner'),('agency','viewer','viewer'); insert into co_clients(id,agency_id,name) values('client','agency','C');");
   for(const file of ["003_integrations.sql","004_reporting.sql","005_plans.sql","006_catalog.sql","007_catalog_rules.sql","008_catalog_reviews.sql","009_activity_inbox.sql","010_activity_actors.sql","011_feed_failure_issues.sql","012_offer_error_issues.sql","013_catalog_releases.sql","014_fix_harness.sql","015_harness_history.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/016_automation.sql",import.meta.url),"utf8"));
+  await db.executeMultiple(await readFile(new URL("../turso/018_shopify_outputs.sql",import.meta.url),"utf8"));
   await db.execute("update co_agency_plans set plan='ultra' where agency_id='agency'");
   const owner=monitorData(db,"owner"),viewer=monitorData(db,"viewer"),outsider=monitorData(db,"outsider");
   const now=Date.now();

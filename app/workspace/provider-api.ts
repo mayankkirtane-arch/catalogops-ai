@@ -96,8 +96,8 @@ export async function refreshCredentials(p:Provider,target:string,c:ProviderConf
   return token(await json(p==="merchant"?"https://oauth2.googleapis.com/token":`https://${validTarget(p,target)}/admin/oauth/access_token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},body},fetcher),p,prior);
 }
 
-const shopQuery=`query CatalogOpsVariants($after:String){productVariants(first:100,after:$after){nodes{id sku barcode price selectedOptions{name value} product{id handle title description vendor featuredImage{url}}} pageInfo{hasNextPage endCursor}}}`;
-const shopHeaders=["Handle","Title","Body (HTML)","Vendor","Variant SKU","Variant Price","Variant Barcode","Image Src","Option1 Value","Option2 Value","Option3 Value","Provider variant ID"];
+const shopQuery=`query CatalogOpsVariants($after:String){shop{currencyCode} productVariants(first:100,after:$after){nodes{id sku barcode price availableForSale inventoryPolicy selectedOptions{name value} product{id status handle title description vendor featuredImage{url}}} pageInfo{hasNextPage endCursor}}}`;
+const shopHeaders=["Handle","Title","Body (HTML)","Vendor","Variant SKU","Variant Price","Variant Barcode","Image Src","Option1 Value","Option2 Value","Option3 Value","Provider variant ID","Shop currency","Product status","Available for sale","Inventory policy"];
 const merchantHeaders=["id","item_group_id","title","description","price","availability","brand","gtin","link","image_link","color","size","contentLanguage","feedLabel","resourceName"];
 function priceMicros(value:unknown){const p=asObject(value);const micros=str(p.amountMicros);const currency=str(p.currencyCode);if(!/^\d{1,30}$/.test(micros)||!currency)return "";const n=BigInt(micros),unit=BigInt(1000000);return `${n/unit}.${(n%unit).toString().padStart(6,"0")} ${currency}`;}
 const short=(v:unknown,n=500)=>str(v).slice(0,n);
@@ -109,7 +109,7 @@ export async function fetchProviderCatalog(p:Provider,target:string,access:strin
   const addRow=(values:string[])=>{storedBytes+=Buffer.byteLength(JSON.stringify(values));if(storedBytes>8*1024*1024){partial=true;return false;}rows.push(values);return true;};
   for(let page=0;page<25;page++){
     if(Date.now()>deadline)throw new Error("Provider sync timed out.");
-    let nodes:unknown[],next:string|undefined;
+    let nodes:unknown[],next:string|undefined,shopCurrency="";
     if(p==="merchant"){
       const url=new URL(`https://merchantapi.googleapis.com/products/v1/accounts/${target}/products`);url.searchParams.set("pageSize","250");if(cursor)url.searchParams.set("pageToken",cursor);
       const data=await json(url.href,{headers:{Authorization:`Bearer ${access}`}},fetcher);
@@ -123,6 +123,7 @@ export async function fetchProviderCatalog(p:Provider,target:string,access:strin
         if(codes.includes("ACCESS_DENIED"))throw new ProviderRequestError(403);
         throw new Error("Shopify GraphQL query failed.");
       }
+      shopCurrency=str(asObject(asObject(raw.data).shop).currencyCode);
       const data=asObject(asObject(raw.data).productVariants),info=asObject(data.pageInfo);if(!Array.isArray(data.nodes)||typeof info.hasNextPage!=="boolean")throw new Error("Invalid Shopify GraphQL response.");
       nodes=data.nodes;next=info.hasNextPage?str(info.endCursor):undefined;if(info.hasNextPage&&!next)throw new Error("Missing pagination cursor.");
     }
@@ -138,7 +139,7 @@ export async function fetchProviderCatalog(p:Provider,target:string,access:strin
       }else{
         const a=asObject(v.product),id=str(v.id),pid=str(a.id);if(!id||!pid)throw new Error("Missing Shopify product identity.");
         const options=array(v.selectedOptions).map(o=>str(asObject(o).value));
-        if(!addRow([str(a.handle),str(a.title),str(a.description),str(a.vendor),str(v.sku),str(v.price),str(v.barcode),str(asObject(a.featuredImage).url),options[0]??"",options[1]??"",options[2]??"",id]))break;
+        if(!addRow([str(a.handle),str(a.title),str(a.description),str(a.vendor),str(v.sku),str(v.price),str(v.barcode),str(asObject(a.featuredImage).url),options[0]??"",options[1]??"",options[2]??"",id,shopCurrency,str(a.status),typeof v.availableForSale==="boolean"?String(v.availableForSale):"",str(v.inventoryPolicy)]))break;
         productIds.add(pid);
       }
     }
