@@ -2,6 +2,14 @@ import { readFile } from "node:fs/promises";
 import { createClient } from "@libsql/client";
 import { pathToFileURL } from "node:url";
 
+export async function migrateInventoryPilot(db) {
+  const columns=await db.execute("pragma table_info(co_inventory_publications)");
+  if (!columns.rows.length) throw Error("Inventory publication schema is missing.");
+  if (!columns.rows.some(row=>row.name==="pilot_test")) {
+    await db.execute("alter table co_inventory_publications add column pilot_test integer not null default 0 check(pilot_test in (0,1))");
+  }
+}
+
 export async function migratePublishing(db) {
   const columns=await db.execute("pragma table_info(co_publications)");
   if (!columns.rows.length) throw Error("Base publication schema is missing.");
@@ -11,6 +19,7 @@ export async function migratePublishing(db) {
   const files=[...(!field?["019_publication_fields.sql"]:[]),"020_inventory_publications.sql"];
   const sql=await Promise.all(files.map(file=>readFile(new URL("../turso/"+file,import.meta.url),"utf8")));
   await db.executeMultiple("begin;\n"+sql.join("\n")+"\ncommit;");
+  await migrateInventoryPilot(db);
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && process.env.VERCEL_ENV==="production") {
