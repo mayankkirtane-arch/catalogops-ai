@@ -20,7 +20,7 @@ test("production publishing migrations are repeatable and reject partial schema"
   await assert.rejects(migratePublishing(db));
 });
 async function fixture(t) {
-  const env={CATALOGOPS_SHOPIFY_INVENTORY_SHOP:shop,INTEGRATION_ENCRYPTION_KEY:key.toString("hex"),
+  const env={CATALOGOPS_SHOPIFY_CLIENT_INVENTORY_ENABLED:"false",CATALOGOPS_SHOPIFY_INVENTORY_SHOP:shop,INTEGRATION_ENCRYPTION_KEY:key.toString("hex"),
     SHOPIFY_CLIENT_ID:"id",SHOPIFY_CLIENT_SECRET:"secret"};
   for (const [k,v] of Object.entries(env)) {
     const old=process.env[k];process.env[k]=v;t.after(()=>{if(old===undefined)delete process.env[k];else process.env[k]=old;});
