@@ -6,6 +6,7 @@ import { syncDueConnections } from "../../../workspace/provider-data.ts";
 import { runDueAgencyReports } from "../../../workspace/reporting.ts";
 import { cronEvent } from "../../../workspace/cron-observability.ts";
 import { checkPublications } from "../../../workspace/publishing.ts";
+import { runEmailDelivery } from "../../../workspace/email-delivery.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -32,11 +33,12 @@ export async function GET(request: Request) {
     // Run independent jobs even if another job fails. Existing job functions enforce
     // entitlements, leases and workspace permissions at the database boundary.
     const tasks = [
-      ["reports", () => runDueAgencyReports(db)],
+      ["reports", () => runDueAgencyReports(db, Date.now(), true)],
       ["fixes", async () => ({ processed: await advanceFixJobs(db) })],
       ["verification", () => verifyHarnessReleases(db)],
       ["connections", () => syncDueConnections(db, config.baseURL)],
       ["publications", () => checkPublications(db, config.baseURL)],
+      ["email", () => runEmailDelivery(db)],
     ] as const;
     for (const [name, run] of tasks) {
       const jobStarted = Date.now();
