@@ -1,11 +1,11 @@
 import type { Client, InStatement } from "@libsql/client";
 import { auditMonitoredFeed, type MonitorSnapshot, type MonitorSummary } from "./monitor-audit.ts";
 import { rankChecks } from "./priority-model.ts";
-import { checkOutput, type OutputResult } from "./feed-output.ts";
+import { monitoredOutput, type OutputResult } from "./feed-output.ts";
 import { downloadFeed, feedURL } from "./feed-source.ts";
 
 type Run = { id: string; completed_at: number; status: "success" | "failed"; summary: string };
-type Monitor = { id: string; name: string; interval_hours: number; enabled: number; next_run: number; lease_until: number; edit_limit:number|null; shared:number; ready:number; output_detail:string|null };
+type Monitor = { id: string; name: string; interval_hours: number; enabled: number; next_run: number; lease_until: number; edit_limit:number|null; shared:number; ready:number; output_detail:string|null; shopify_mode:number; rollback_at:number|null };
 type Claim = Monitor & { agency_id:string; client_id:string; url: string; snapshot: string | null; lease_token: string; variant_limit:number; generation:string|null };
 const access = (alias: string, write = false) => `exists(select 1 from co_members m where m.agency_id=${alias}.agency_id and m.user_id=?${write ? " and m.role in ('owner','editor')" : ""})`;
 
@@ -33,7 +33,13 @@ export function monitorData(db: Client, userId: string) {
     },
     async list(agency: string, client: string) {
       const [result,history] = await db.batch([
-        { sql: `select id,name,interval_hours,enabled,next_run,lease_until,o.edit_limit,o.password_hash is not null as shared,o.csv is not null and o.checked_at+c.interval_hours*3600000+900000>? as ready,o.detail as output_detail from co_monitors c left join co_feed_outputs o on o.monitor_id=c.id where agency_id=? and client_id=? and ${access("c")} order by name`, args:[Date.now(),agency,client,userId] },
+        { sql: `select id,name,interval_hours,enabled,next_run,lease_until,o.edit_limit,o.password_hash is not null as shared,
+          s.monitor_id is not null as shopify_mode,case when s.original_csv is not null then o.checked_at end rollback_at,
+          o.csv is not null and o.checked_at+c.interval_hours*3600000+900000>?
+            and (s.monitor_id is null or s.sync_at+22500000>?) as ready,o.detail as output_detail
+          from co_monitors c left join co_feed_outputs o on o.monitor_id=c.id
+          left join co_shopify_outputs s on s.monitor_id=c.id where agency_id=? and client_id=? and ${access("c")} order by name`,
+          args:[Date.now(),Date.now(),agency,client,userId] },
         { sql: `select r.id,r.monitor_id,r.completed_at,r.status,r.summary from co_monitor_runs r join co_monitors c on c.id=r.monitor_id where c.agency_id=? and c.client_id=? and ${access("c")} order by r.completed_at desc`, args:[agency,client,userId] },
       ],"read");
       const monitors = result.rows as unknown as Monitor[];
@@ -88,8 +94,8 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
     const serialized=JSON.stringify(audited.snapshot);
     if (serialized.length>4000000) throw new Error("Snapshot too large");
     snapshot=serialized; summary=audited.summary; offerAudit=audited;
-    if (claim.edit_limit) {
-      try { output = checkOutput(source,claim.edit_limit,audited); }
+    if (claim.edit_limit && claim.generation) {
+      try { output = await monitoredOutput(db,id,claim.generation,source,claim.edit_limit,audited,Math.max(now,Date.now())); }
       catch { output = {csv:null,edits:[],count:0,message:"Output validation failed. Review the source."}; }
     }
   } catch(error) {
@@ -149,6 +155,12 @@ export async function runMonitor(db:Client, id:string, userId?:string, loader=do
     });
   }
   if (claim.generation) {
+    offerWrites.push({
+      sql:`update co_shopify_outputs set original_csv=?,sync_at=? where monitor_id=?
+        and exists(select 1 from co_feed_outputs o join co_monitors f on f.id=o.monitor_id
+          where f.id=? and o.generation=? and f.lease_token=? and f.enabled=1)`,
+      args:[output?.original??null,output?.sync??null,id,id,claim.generation,token],
+    });
     offerWrites.push({
       sql:`update co_feed_outputs set csv=?,checked_at=?,detail=? where monitor_id=? and generation=?
         and exists(select 1 from co_monitors where id=? and lease_token=? and enabled=1)`,

@@ -48,6 +48,7 @@ try {
   await db.executeMultiple(await readFile(new URL("../turso/015_harness_history.sql", import.meta.url), "utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/016_automation.sql", import.meta.url), "utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/017_publications.sql", import.meta.url),"utf8"));
+  await db.executeMultiple(await readFile(new URL("../turso/018_shopify_outputs.sql", import.meta.url),"utf8"));
   console.log("Turso authentication and workspace schemas are ready.");
 } finally {
   db.close();

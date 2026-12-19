@@ -142,9 +142,19 @@ export async function configureOutput(_state:Result, form:FormData):Promise<Resu
   const id = read(form,"monitor"), limit = read(form,"limit");
   if (!uuid.test(id) || !["0","10","100","1000"].includes(limit)) return failure("Choose a cleanup limit.");
   const session = await signedInWorkspace();
-  if (!await session?.outputs.configure(id,Number(limit)).catch(()=>false)) return failure("Check owner access and plan limits.");
+  if (!await session?.outputs.configure(id,Number(limit),read(form,"shopify")==="yes").catch(()=>false))
+    return failure("Check owner access, plan limits and the selected Shopify connection.");
   revalidatePath("/workspace");
   return {message:limit==="0" ? "Cleanup disabled." : "Saved. Run a check now or wait for the scheduled check."};
+}
+
+export async function rollbackOutput(_state:Result,form:FormData):Promise<Result> {
+  const id=read(form,"monitor"), at=Number(read(form,"checkedAt"));
+  if (!uuid.test(id) || !Number.isSafeInteger(at) || read(form,"confirm")!=="yes") return failure("Confirm the restore.");
+  const session=await signedInWorkspace();
+  if (!await session?.outputs.rollback(id,at).catch(()=>false)) return failure("Check owner access and refresh the latest feed check.");
+  revalidatePath("/workspace");
+  return {message:"Restored the checked feed and turned off Shopify corrections."};
 }
 
 export async function outputPassword(_state:Result, form:FormData):Promise<Result> {
