@@ -1,3 +1,4 @@
+import { migrateClientInventory } from "./migrate-client-inventory.mjs";
 import { migrateInventoryPilot } from "./migrate-publishing-deploy.mjs";
 import { readFile } from "node:fs/promises";
 import { getMigrations } from "better-auth/db/migration";
@@ -57,6 +58,7 @@ try {
   }
   await db.executeMultiple(await readFile(new URL("../turso/020_inventory_publications.sql",import.meta.url),"utf8"));
   await migrateInventoryPilot(db);
+  await migrateClientInventory(db);
   console.log("Turso authentication and workspace schemas are ready.");
 } finally {
   db.close();
