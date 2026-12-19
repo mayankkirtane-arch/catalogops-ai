@@ -5,6 +5,7 @@ create table if not exists co_provider_connections (
   provider text not null check(provider in ('merchant','shopify')),
   target text not null,
   credentials text not null,
+  inventory_enabled integer not null default 0 check(inventory_enabled in (0,1)),
   created_at integer not null,
   lease_token text,
   lease_until integer not null default 0,
@@ -25,6 +26,7 @@ create table if not exists co_provider_oauth (
   provider text not null check(provider in ('merchant','shopify')),
   target text not null,
   verifier text not null,
+  inventory_requested integer not null default 0 check(inventory_requested in (0,1)),
   claimed integer not null default 0 check(claimed in (0,1)),
   expires_at integer not null,
   foreign key(agency_id,client_id) references co_clients(agency_id,id) on delete cascade
