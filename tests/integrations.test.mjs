@@ -1,3 +1,4 @@
+process.env.CATALOGOPS_LEGACY_SHOPIFY_DIRECT_ENABLED="true";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFile} from "node:fs/promises";
@@ -8,6 +9,7 @@ import {authorizationURL,validTarget,encryptCredentials,decryptCredentials,excha
 import {priorityModel,rankChecks} from "../app/workspace/priority-model.ts";
 import {integrationData,syncDueConnections} from "../app/workspace/provider-data.ts";
 import {catalogData} from "../app/workspace/catalog-data.ts";
+import {migrateClientInventory} from "../scripts/migrate-client-inventory.mjs";
 
 const config={id:"fixture-id",secret:"fixture-secret",key:Buffer.alloc(32,17),baseURL:"http://localhost:3000"};
 const reply=data=>new Response(JSON.stringify(data),{headers:{"Content-Type":"application/json"}});
@@ -64,6 +66,7 @@ test("tenant-scoped OAuth state, owner access, encrypted storage, replay rejecti
   const db=createClient({url:"file::memory:"});t.after(()=>db.close());
   await db.executeMultiple("create table user(id text primary key); insert into user values('owner'),('editor'),('viewer'),('outsider');");
   for(const file of ["001_workspace.sql","003_integrations.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
+  await migrateClientInventory(db);
   await db.executeMultiple("insert into co_agencies(id,name) values('agency','A'); insert into co_members values('agency','owner','owner'),('agency','editor','editor'),('agency','viewer','viewer'); insert into co_clients(id,agency_id,name) values('client','agency','C');");
   for(const file of ["002_monitoring.sql","004_reporting.sql","005_plans.sql","006_catalog.sql","007_catalog_rules.sql","008_catalog_reviews.sql","009_activity_inbox.sql"])await db.executeMultiple(await readFile(new URL(`../turso/${file}`,import.meta.url),"utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/016_automation.sql",import.meta.url),"utf8"));

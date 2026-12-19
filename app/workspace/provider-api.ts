@@ -20,6 +20,7 @@ export function validTarget(provider:Provider,value:string){
   return target;
 }
 export function providerConfig(provider:Provider,baseURL:string):ProviderConfig|null {
+  if(provider==="shopify" && process.env.CATALOGOPS_LEGACY_SHOPIFY_DIRECT_ENABLED!=="true")return null;
   const key=process.env.INTEGRATION_ENCRYPTION_KEY?.trim();
   const id=process.env[provider==="merchant"?"MERCHANT_GOOGLE_CLIENT_ID":"SHOPIFY_CLIENT_ID"]?.trim();
   const secret=process.env[provider==="merchant"?"MERCHANT_GOOGLE_CLIENT_SECRET":"SHOPIFY_CLIENT_SECRET"]?.trim();

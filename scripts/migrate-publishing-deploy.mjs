@@ -22,6 +22,7 @@ export async function migratePublishing(db) {
   await db.executeMultiple("begin;\n"+sql.join("\n")+"\ncommit;");
   await migrateInventoryPilot(db);
   await migrateClientInventory(db);
+  await db.executeMultiple(await readFile(new URL("../turso/021_woocommerce.sql",import.meta.url),"utf8"));
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && process.env.VERCEL_ENV==="production") {

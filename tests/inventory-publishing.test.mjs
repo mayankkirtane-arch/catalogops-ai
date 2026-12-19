@@ -1,3 +1,4 @@
+process.env.CATALOGOPS_LEGACY_SHOPIFY_DIRECT_ENABLED="true";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -12,7 +13,7 @@ const shop="pilot.myshopify.com",variant="gid://shopify/ProductVariant/91",item=
 const location="gid://shopify/Location/42",key=Buffer.alloc(32,8),base="https://example.com";
 test("production publishing migrations are repeatable and reject partial schema",async t=>{
   const db=createClient({url:"file::memory:"});t.after(()=>db.close());
-  await db.executeMultiple("create table co_publications(id text); create table co_clients(agency_id text,id text,unique(agency_id,id)); create table co_provider_oauth(state_hash text); create table co_provider_connections(id text);");
+  await db.executeMultiple("create table co_publications(id text); create table co_clients(agency_id text,id text,unique(agency_id,id)); create table co_provider_oauth(state_hash text); create table co_provider_connections(id text,agency_id text); create table co_entitlements(agency_id text,connections integer);");
   await migratePublishing(db);await migratePublishing(db);
   const columns=await db.execute("pragma table_info(co_publications)");
   assert.ok(columns.rows.some(r=>r.name==="change_field"));assert.ok(columns.rows.some(r=>r.name==="currency"));

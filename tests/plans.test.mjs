@@ -15,6 +15,7 @@ test("plan limits are enforced inside database writes and new agencies cannot gr
   for (const file of ["006_catalog","007_catalog_rules","008_catalog_reviews","009_activity_inbox","010_activity_actors","011_feed_failure_issues","012_offer_error_issues"]) await db.executeMultiple(await readFile(new URL("../turso/" + file + ".sql", import.meta.url), "utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/016_automation.sql",import.meta.url),"utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/018_shopify_outputs.sql",import.meta.url),"utf8"));
+  await db.executeMultiple(await readFile(new URL("../turso/021_woocommerce.sql",import.meta.url),"utf8"));
   for(const row of (await db.execute("select * from co_plan_limits")).rows){const p=plans[row.plan];assert.deepEqual([row.clients,row.seats,row.monitors,row.min_hours,row.connections,row.reports,row.scheduled,row.variants],[p.clients,p.seats,p.monitors,p.minHours,p.connections,p.reports,Number(p.scheduled),p.currentVariants]);}
   const owner=workspaceData(db,{id:"owner",email:"owner@example.test",emailVerified:true});const agency=await owner.createAgency("A");
   assert.equal((await agencyPlan(db,agency,"owner")).plan,"free");assert.equal(await agencyPlan(db,agency,"other"),null);

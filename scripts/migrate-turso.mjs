@@ -59,6 +59,7 @@ try {
   await db.executeMultiple(await readFile(new URL("../turso/020_inventory_publications.sql",import.meta.url),"utf8"));
   await migrateInventoryPilot(db);
   await migrateClientInventory(db);
+  await db.executeMultiple(await readFile(new URL("../turso/021_woocommerce.sql",import.meta.url),"utf8"));
   console.log("Turso authentication and workspace schemas are ready.");
 } finally {
   db.close();

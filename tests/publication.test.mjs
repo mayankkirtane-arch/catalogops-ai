@@ -1,3 +1,4 @@
+process.env.CATALOGOPS_LEGACY_SHOPIFY_DIRECT_ENABLED="true";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFile,readdir} from "node:fs/promises";
