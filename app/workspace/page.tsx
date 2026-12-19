@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { signedInWorkspace } from "./server";
+import { cloudServer,signedInWorkspace } from "./server";
+import { BillingPanel } from "./billing-panel";
+import { billingConfig,billingStatus } from "./billing";
 import { cloudConfig } from "./config";
 import { SignInForm, SignOutButton, WorkspaceForm } from "./forms";
 import { acceptInvite, addIssue, changeMember, createAgency, createCloudClient, inviteTeammate, updateIssue } from "./actions";
@@ -24,7 +26,7 @@ function Assignee({ team, selected }: { team: TeamMember[]; selected?: string | 
   </select></label>;
 }
 
-export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ agency?: string; client?: string; google?: string; integration?: string; woo?: string; activity?: string; activityStatus?: string; issue?: string; attentionClient?: string; attentionAssignee?: string }> }) {
+export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ agency?: string; client?: string; google?: string; integration?: string; woo?: string; billing?: string; activity?: string; activityStatus?: string; issue?: string; attentionClient?: string; attentionAssignee?: string }> }) {
   const query = await searchParams;
   const config = cloudConfig();
   if (!config) return <main className="workspace">
@@ -189,7 +191,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
             <label>Role<select name="role"><option value="editor">Editor · audits and issues</option><option value="viewer">Viewer · read only</option></select></label>
           </WorkspaceForm>}
         </section>}
-        {agency && selected && <>
+          {agency&&<BillingPanel agency={agency.id} owner={role==="owner"} source={plan?.source??""} status={query.billing}
+            hasSubscription={Boolean(role==="owner"&&billingConfig()&&cloudServer()&&await billingStatus(cloudServer()!.db,user.id,agency.id))}/>}
+          {agency && selected && <>
           <section className="workspace-card"><h2>Product catalog</h2><p>Manage a persistent draft, edit products and track revisions.</p><Link className="button-link" href={`/workspace/catalog?agency=${agency.id}&client=${selected.id}`}>Open product catalog</Link></section>
           <MonitorPanel owner={role==="owner"} baseURL={config.baseURL} agency={agency.id} client={selected.id} monitors={monitors} canWrite={canWrite} canAdd={Boolean(plan&&plan.used.monitors<plan.limits.monitors)} minHours={plan?.limits.minHours??24}/>
           {prioritySettings && <PrioritySettings settings={prioritySettings} agency={agency.id} client={selected.id}/>}
