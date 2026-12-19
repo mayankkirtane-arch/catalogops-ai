@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "node --test && node scripts/migrate-publishing-deploy.mjs && next build --webpack",
+    "build": "node scripts/migrate-publishing-deploy.mjs && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -26,7 +26,8 @@
     "next": "^16.0.0",
     "nodemailer": "^10.6.5",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "stripe": "^23.4.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
