@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "node scripts/migrate-publishing-deploy.mjs && next build --webpack",
+    "build": "node --test && node scripts/migrate-publishing-deploy.mjs && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
