@@ -29,7 +29,7 @@ async function database(t) {
   return db;
 }
 
-async function fixture(t,provider="shopify") {
+async function fixture(t,provider="shopify",kind="title") {
   const db=await database(t);
   const env={INTEGRATION_ENCRYPTION_KEY:key.toString("hex"),SHOPIFY_CLIENT_ID:"id",SHOPIFY_CLIENT_SECRET:"fixture",
     MERCHANT_GOOGLE_CLIENT_ID:"id",MERCHANT_GOOGLE_CLIENT_SECRET:"fixture",
@@ -41,7 +41,7 @@ async function fixture(t,provider="shopify") {
   const google=provider==="merchant", target=google?"123":shop;
   const item={name,offerId:"sku/123",contentLanguage:"en",feedLabel:"US",dataSource:source,productAttributes:{title:"Original"}};
   const snapshot=await fetchProviderCatalog(provider,target,"fixture",async()=>reply(google?{products:[item]}:
-    {data:{productVariants:{nodes:[{id:variant,price:"12.99",product:{id:product,title:"Original",handle:"hat"}}],pageInfo:{hasNextPage:false}}}}));
+    {data:{shop:{currencyCode:"USD"},productVariants:{nodes:[{id:variant,price:"12.99",product:{id:product,title:"Original",handle:"hat",status:"DRAFT"}}],pageInfo:{hasNextPage:false}}}}));
   const credentials=encryptCredentials({access:"secret",refresh:"secret",expires:Date.now()+3600000},key,
     JSON.stringify(["a","c",provider,target]));
   const now=Date.now();
@@ -50,25 +50,29 @@ async function fixture(t,provider="shopify") {
     values('conn','a','c',?,?,?,?,?,?,?)`,args:[provider,target,credentials,now,now,JSON.stringify(snapshot.summary),snapshot.csv]});
   const draft=catalogData(db,"editor"), owner=publishing(db,"owner",base);
   assert.ok(await draft.importProvider("a","c",0,"conn",now));
-  assert.ok(await draft.changeCells("a","c",1,[0],google?2:1,"Revised"));
+  assert.ok(await draft.changeCells("a","c",1,[0],google?2:kind==="price"?5:1,kind==="price"?"13.50":"Revised"));
   const version=await draft.latest("a","c");
   assert.ok(await reviewData(db,"editor").submit("a","c",version.id,""));
   assert.equal((await owner.view("a","c")).proposals.length,0);
   assert.ok(await reviewData(db,"owner").decide("a","c",version.id,"approved",""));
   const [proposal]=(await owner.view("a","c")).proposals;
   assert.ok(proposal);
-  const live={title:"Original",status:"DRAFT",writes:[],scope:"write_products",lost:false,source};
+  const live={price:"12.99",currency:"USD",title:"Original",status:"DRAFT",writes:[],scope:"write_products",lost:false,source};
   async function fetcher(url,init) {
     const body=init.body?JSON.parse(init.body):{};
     if (init.method==="PATCH" || body.query?.startsWith("mutation")) {
       live.writes.push({url,body});
+      if (body.query?.includes("productVariantsBulkUpdate")) {
+        live.price=body.variables.variants[0].price;
+        return reply({data:{productVariantsBulkUpdate:{productVariants:[{id:variant,price:live.price}],userErrors:[]}}});
+      }
       live.title=google?body.productAttributes.title:body.variables.product.title;
       if (live.lost) throw Error("Lost response");
       return reply(google?{}:{data:{productUpdate:{product:{id:product,title:live.title},userErrors:[]}}});
     }
     return reply(google?{...item,dataSource:live.source,productAttributes:{title:live.title}}:
-      {data:{currentAppInstallation:{accessScopes:[{handle:live.scope}]},
-        productVariant:{id:variant,product:{id:product,title:live.title,status:body.query.includes("status")?live.status:undefined,variants:{nodes:[{id:variant}]}}}}});
+      {data:{shop:{currencyCode:live.currency},currentAppInstallation:{accessScopes:[{handle:live.scope}]},
+        productVariant:{id:variant,price:live.price,product:{id:product,title:live.title,status:body.query.includes("status")?live.status:undefined,variants:{nodes:[{id:variant}]}}}}});
   }
   const run=(intent="publish",proof=proposal.digest)=>owner.run("a","c","conn",intent,proof,fetcher);
   return {db,owner,draft,proposal,live,run,fetcher,csv:snapshot.csv};
@@ -170,4 +174,19 @@ test("scheduled feeds stay on cadence, bound transient retries and recover",asyn
   }
   assert.deepEqual(await runDueMonitors(db,ok,await due()),{checked:1,failed:0});
   assert.deepEqual(await monitor.needsAttention("a"),[]);
+});
+
+test("Shopify price pilot validates currency, permissions, draft status, rollback and audit",async t=>{
+  const {owner,proposal,live,run}=await fixture(t,"shopify","price");
+  assert.equal(proposal.change.field,"price");
+  live.currency="EUR";assert.equal(await run(),"unavailable");
+  live.currency="USD";live.scope="read_products";assert.equal(await run(),"permission");
+  live.scope="write_products";live.status="ACTIVE";assert.equal(await run(),"draftRequired");
+  live.status="DRAFT";live.price="12.98";assert.equal(await run(),"conflict");
+  live.price="12.99";assert.equal(await run(),"verified");
+  assert.equal(live.price,"13.50");
+  const [entry]=(await owner.view("a","c")).entries;
+  assert.equal(entry.change_field,"price");assert.equal(entry.currency,"USD");
+  assert.equal(await run("rollback",entry.id),"verified");assert.equal(live.price,"12.99");
+  assert.equal(live.writes.length,2);
 });
