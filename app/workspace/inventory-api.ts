@@ -80,7 +80,12 @@ export function inventoryAPI(shop:string,access:string,fetcher:typeof fetch=fetc
     if (!Array.isArray(result.userErrors)) throw Error("Unconfirmed inventory response");
     if (result.userErrors.length) return false;
     const changes=obj(result.inventoryAdjustmentGroup).changes;
-    if (!Array.isArray(changes) || !changes.some(c=>obj(c).name==="available" && obj(c).quantityAfterChange===after))
+    // Shopify may omit the resulting quantity (null). The caller must still
+    // verify the exact live item, location and quantity before marking success.
+    if (!Array.isArray(changes) || !changes.some(c=>{
+      const change=obj(c);
+      return change.name==="available" && (change.quantityAfterChange===after || change.quantityAfterChange===null);
+    }))
       throw Error("Unconfirmed inventory response");
     return true;
   }
