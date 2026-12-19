@@ -50,10 +50,12 @@ export function decryptSecret(value:string,key:Buffer,context:string){
   return Buffer.concat([cipher.update(data),cipher.final()]).toString("utf8");
 }
 const callback=(p:Provider,c:Pick<ProviderConfig,"baseURL">)=>`${c.baseURL}/api/integrations/${p}/callback`;
-export function authorizationURL(p:Provider,target:string,c:ProviderConfig,state:string,verifier:string,write=false){
+export function authorizationURL(p:Provider,target:string,c:ProviderConfig,state:string,verifier:string,write=false,inventory=false){
   target=validTarget(p,target);
   const url=new URL(p==="merchant"?"https://accounts.google.com/o/oauth2/v2/auth":`https://${target}/admin/oauth/authorize`);
-  const params=p==="merchant"?{client_id:c.id,redirect_uri:callback(p,c),response_type:"code",scope,access_type:"offline",prompt:"consent",state,code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256"}:{client_id:c.id,scope:write && process.env.CATALOGOPS_SHOPIFY_PUBLISH_SHOP===target?"write_products":"read_products",redirect_uri:callback(p,c),state};
+  const scopes=[write && process.env.CATALOGOPS_SHOPIFY_PUBLISH_SHOP===target?"write_products":"read_products"];
+  if(inventory && process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP===target) scopes.push("write_inventory","read_locations");
+  const params=p==="merchant"?{client_id:c.id,redirect_uri:callback(p,c),response_type:"code",scope,access_type:"offline",prompt:"consent",state,code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256"}:{client_id:c.id,scope:scopes.join(","),redirect_uri:callback(p,c),state};
   for(const [k,v] of Object.entries(params))if(v!==undefined)url.searchParams.set(k,v);
   return url.href;
 }
