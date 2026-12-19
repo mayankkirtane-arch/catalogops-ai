@@ -1,5 +1,10 @@
 import { json, validTarget } from "./provider-api.ts";
 
+export class InventoryLookupError extends Error {
+  readonly reason:"permission"|"draft"|"tracking"|"locations"|"provider";
+  constructor(reason:"permission"|"draft"|"tracking"|"locations"|"provider") { super(reason); this.reason=reason; }
+}
+
 const variantPattern=/^gid:\/\/shopify\/ProductVariant\/[1-9]\d*$/;
 const itemPattern=/^gid:\/\/shopify\/InventoryItem\/[1-9]\d*$/;
 const locationPattern=/^gid:\/\/shopify\/Location\/[1-9]\d*$/;
@@ -19,7 +24,16 @@ export function inventoryAPI(shop:string,access:string,fetcher:typeof fetch=fetc
       method:"POST",headers:{"X-Shopify-Access-Token":access,"Content-Type":"application/json"},
       body:JSON.stringify({query,variables}),
     },fetcher);
-    if (response.errors) throw Error("Shopify GraphQL failed");
+    if (response.errors) {
+      const errors=Array.isArray(response.errors)?response.errors:[];
+      const denied=errors.some(e=>{
+        if (!e || typeof e!=="object") return false;
+        const x=e as Record<string,unknown>;
+        return /access denied|access scope|permission/i.test(String(x.message??"")) ||
+          (x.extensions && typeof x.extensions==="object" && (x.extensions as Record<string,unknown>).code==="ACCESS_DENIED");
+      });
+      throw new InventoryLookupError(denied?"permission":"provider");
+    }
     return obj(response.data);
   }
   async function levels(variant:string) {
@@ -30,13 +44,15 @@ export function inventoryAPI(shop:string,access:string,fetcher:typeof fetch=fetc
           pageInfo{hasNextPage}}}}
       currentAppInstallation{accessScopes{handle}}
     }`,{id:variant});
-    const v=obj(data.productVariant), product=obj(v.product), item=obj(v.inventoryItem);
     const scopes=obj(data.currentAppInstallation).accessScopes;
+    if (!Array.isArray(scopes) || !scopes.some(s=>obj(s).handle==="write_inventory")) throw new InventoryLookupError("permission");
+    if (!data.productVariant) throw new InventoryLookupError("draft");
+    const v=obj(data.productVariant), product=obj(v.product), item=obj(v.inventoryItem);
+    if (v.id!==variant || product.status!=="DRAFT") throw new InventoryLookupError("draft");
+    if (item.tracked!==true) throw new InventoryLookupError("tracking");
+    if (typeof item.id!=="string" || !itemPattern.test(item.id)) throw new InventoryLookupError("provider");
     const connection=obj(item.inventoryLevels), nodes=connection.nodes;
-    if (v.id!==variant || product.status!=="DRAFT" || item.tracked!==true ||
-      typeof item.id!=="string" || !itemPattern.test(item.id) || !Array.isArray(scopes) ||
-      !scopes.some(s=>obj(s).handle==="write_inventory") || !Array.isArray(nodes) ||
-      obj(connection.pageInfo).hasNextPage!==false) throw Error("Draft, tracked inventory and write access required");
+    if (!Array.isArray(nodes) || obj(connection.pageInfo).hasNextPage!==false) throw new InventoryLookupError("locations");
     const result:{id:string;name:string;quantity:number}[]=[];
     for (const node of nodes) {
       const n=obj(node), location=obj(n.location), quantities=n.quantities;
