@@ -1,4 +1,4 @@
 id,item_group_id,title,description,price,availability,brand,gtin,link,image_link,color
-TRAIL-GRN,TRAIL,"Trail bottle, green",Reusable bottle,19.00usd,in_stock,Demo Outfitters,,https://example.com/trail-green,https://example.com/trail-green.jpg,Green
+TRAIL-GRN,TRAIL,"Trail bottle, green",Reusable bottle,19.00 USD,in_stock,Demo Outfitters,,https://example.com/trail-green,https://example.com/trail-green.jpg,Green
 TRAIL-BLK,TRAIL,"Trail bottle, black",Reusable bottle,19.00 USD,in_stock,Demo Outfitters,,https://example.com/trail-black,https://example.com/trail-black.jpg,Black
 TOTE,,Everyday tote,Cotton tote,14.00 USD,in_stock,Demo Outfitters,,https://example.com/tote,https://example.com/tote.jpg,
