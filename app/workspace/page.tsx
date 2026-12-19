@@ -7,6 +7,7 @@ import { acceptInvite, addIssue, changeMember, createAgency, createCloudClient, 
 import { PrioritySettings } from "./priority-settings";
 import { MonitorPanel } from "./monitor-panel";
 import { IntegrationPanel } from "./integration-panel";
+import { WooPanel } from "./woo-panel";
 import { providerSetup } from "./provider-api";
 import { AgencyDashboard } from "./agency-dashboard";
 import { ActivityInbox } from "./activity-inbox";
@@ -68,10 +69,11 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     !attentionAssignee || (attentionAssignee === "me" ? issue.assignee_id === user.id : issue.assignee_id === null)
   ));
   const selected = clients.find(({ id }) => id === query.client) ?? clients[0];
-  const [reports, issues, monitors, connections, prioritySettings] = agency && selected ? await Promise.all([
+  const [reports, issues, monitors, connections, prioritySettings, wooConnection, currentDraft] = agency && selected ? await Promise.all([
     data.reports(agency.id, selected.id), data.issues(agency.id, selected.id, typeof query.issue === "string" ? query.issue : undefined), session.monitors.list(agency.id,selected.id), session.integrations.list(agency.id,selected.id),
     role==="owner" ? session.priority.settings(agency.id,selected.id) : null,
-  ]) : [[], [], [], [], null];
+    session.woo.list(agency.id,selected.id), session.catalog.latest(agency.id,selected.id),
+  ]) : [[], [], [], [], null, undefined, null];
 
   return <main className="workspace">
     <header className="workspace-banner">
@@ -192,6 +194,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
           <MonitorPanel owner={role==="owner"} baseURL={config.baseURL} agency={agency.id} client={selected.id} monitors={monitors} canWrite={canWrite} canAdd={Boolean(plan&&plan.used.monitors<plan.limits.monitors)} minHours={plan?.limits.minHours??24}/>
           {prioritySettings && <PrioritySettings settings={prioritySettings} agency={agency.id} client={selected.id}/>}
           <IntegrationPanel minHours={plan?.limits.minHours??24} agency={agency.id} client={selected.id} connections={connections} owner={role==="owner"} canWrite={canWrite} canConnect={Boolean(plan&&plan.used.connections<plan.limits.connections)} status={query.integration} setup={{merchant:providerSetup("merchant",config.baseURL),shopify:providerSetup("shopify",config.baseURL)}}/>
+          <WooPanel agency={agency.id} client={selected.id} connection={wooConnection} owner={role==="owner"} canWrite={canWrite}
+            canConnect={Boolean(plan&&plan.used.connections<plan.limits.connections)} revision={currentDraft?.revision??0}
+            configured={/^[a-f0-9]{64}$/i.test(process.env.INTEGRATION_ENCRYPTION_KEY?.trim()??"")}/>
           <section className="workspace-card" id="reports">
             <h2>{selected.name} reports</h2>
             {canWrite && <div className="actions">

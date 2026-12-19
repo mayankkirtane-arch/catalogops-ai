@@ -18,6 +18,7 @@ import { reviewData } from "./review-data";
 import { fixHarness } from "./fix-harness";
 import { releaseData } from "./release-data";
 import { activityData } from "./activity-data";
+import { wooData } from "./woo-data";
 
 let server: { db: ReturnType<typeof connectTurso>; auth: ReturnType<typeof createWorkspaceAuth> } | undefined;
 
@@ -57,5 +58,5 @@ export async function signedInWorkspace() {
   if (!session?.user.emailVerified) return null;
   const config=cloudConfig();
   if(!config)return null;
-  return { user: session.user, inventory:inventoryData(cloud.db,session.user.id,config.baseURL), publishing:publishing(cloud.db,session.user.id,config.baseURL), priority:priorityModel(cloud.db,session.user.id), outputs:outputSettings(cloud.db, session.user.id), data: workspaceData(cloud.db, session.user), monitors: monitorData(cloud.db,session.user.id), integrations:integrationData(cloud.db,session.user.id,config.baseURL), reporting:reportingData(cloud.db,session.user.id), plan:(agency:string)=>agencyPlan(cloud.db,agency,session.user.id), catalog:catalogData(cloud.db,session.user.id), reviews:reviewData(cloud.db,session.user.id), activity:activityData(cloud.db,session.user.id), releases:releaseData(cloud.db,session.user.id), harness:fixHarness(cloud.db,session.user.id) };
+  return { user: session.user, woo:wooData(cloud.db,session.user.id), inventory:inventoryData(cloud.db,session.user.id,config.baseURL), publishing:publishing(cloud.db,session.user.id,config.baseURL), priority:priorityModel(cloud.db,session.user.id), outputs:outputSettings(cloud.db, session.user.id), data: workspaceData(cloud.db, session.user), monitors: monitorData(cloud.db,session.user.id), integrations:integrationData(cloud.db,session.user.id,config.baseURL), reporting:reportingData(cloud.db,session.user.id), plan:(agency:string)=>agencyPlan(cloud.db,agency,session.user.id), catalog:catalogData(cloud.db,session.user.id), reviews:reviewData(cloud.db,session.user.id), activity:activityData(cloud.db,session.user.id), releases:releaseData(cloud.db,session.user.id), harness:fixHarness(cloud.db,session.user.id) };
 }

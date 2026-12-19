@@ -1,4 +1,3 @@
-import { clientInventoryEnabled } from "./provider-api";
 import { WorkspaceForm } from "./forms";
 import { connectProvider,disconnectProvider,syncProvider,scheduleSync } from "./actions";
 import type { integrationData } from "./provider-data";
@@ -39,18 +38,18 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
     <p>Authorize a store to fetch its products and check for issues. Review the snapshot before importing it into your draft. Imports leave the live store unchanged.</p>
     {status==="connected"&&connections.some(c=>c.lastSync)&&<p role="status">Account connected and first sync completed.</p>}
     {status&&errors.has(status)&&<p role="alert">{errors.get(status)}</p>}
-    {providers.map(p=>{const c=connections.find(v=>v.provider===p.id);const s=c?.summary;return <article className="monitor-card" key={p.id}>
+    <article className="monitor-card"><h3>Shopify CSV</h3><p>Import Shopify exports in the catalog. Direct Shopify connections are disabled.</p>
+      <Link href={`/workspace/catalog?agency=${agency}&client=${client}#import`}>Open CSV import</Link>
+      {connections.filter(c=>c.provider==="shopify").map(c=><div key={c.id}><p>Previous connection · {c.target}. Direct sync and publishing are disabled.</p>
+        {owner&&<WorkspaceForm action={disconnectProvider} label="Remove old connection"><input type="hidden" name="connection" value={c.id}/></WorkspaceForm>}
+      </div>)}
+    </article>
+    {providers.filter(p=>p.id!=="shopify").map(p=>{const c=connections.find(v=>v.provider===p.id);const s=c?.summary;return <article className="monitor-card" key={p.id}>
       <div className="provider-heading"><h3>{p.name}</h3><span className="outcome">{c?(c.busy?"Syncing":c.lastError?"Needs attention":"Connected"):setup[p.id].ready?"Ready to connect":"Setup required"}</span></div>
       <p>{p.id==="merchant"?"Read processed listings and see which issues Google reports for individual offers.":"Read products, prices and variants and run CatalogOps checks on the imported fields."}</p>
       {!setup[p.id].ready&&(owner?<SetupHelp id={p.id} setup={setup[p.id]} local={local}/>:<p>This integration is awaiting configuration by the platform operator.</p>)}
       {!c&&owner&&!canConnect&&<p>Connection limit reached or unavailable on your plan.</p>}
       {!c&&owner&&canConnect&&setup[p.id].ready&&<WorkspaceForm action={connectProvider} label={`Authorize ${p.name}`}><input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/><input type="hidden" name="provider" value={p.id}/><label>{p.label}<input name="target" required maxLength={100} placeholder={p.placeholder}/></label>
-        {p.id==="shopify" && process.env.CATALOGOPS_SHOPIFY_PUBLISH_SHOP && <label>
-          <input type="checkbox" name="requestWrite" value="yes"/> Request product write access for the configured pilot shop. Leave unchecked for read-only access.
-        </label>}
-        {p.id==="shopify" && (clientInventoryEnabled() || process.env.CATALOGOPS_SHOPIFY_INVENTORY_SHOP) && <label>
-          <input type="checkbox" name="requestInventory" value="yes"/> Request inventory write and location access for this client’s authorized store.
-        </label>}
       </WorkspaceForm>}
       {!c&&!owner&&<p>An agency owner can authorize this provider.</p>}
       {c&&<><p><strong>{c.target}</strong> · {c.lastSync?"Sync completed":"Authorized, first sync pending"}</p>{c.lastError&&<p role="alert">{c.lastError}</p>}
