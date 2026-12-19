@@ -23,6 +23,7 @@ const required: Record<string, string[]> = {
   co_fix_job_events: ["id"],
   co_feed_outputs: ["monitor_id", "generation", "checked_at", "csv"],
   co_publications: ["id", "verified_at", "attempts", "change_field", "currency"],
+  co_inventory_publications: ["id", "status", "operation_key", "before_qty", "after_qty"],
   co_shopify_outputs: ["monitor_id", "connection_id", "authorized_by", "sync_at", "original_csv"],
   co_priority_models: ["agency_id", "encrypted_key"],
 };
