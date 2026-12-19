@@ -50,7 +50,7 @@ async function fixture(t) {
       if(q.changeFromQuantity!==live.quantity) return Response.json({data:{inventorySetQuantities:{userErrors:[{code:"CHANGE_FROM_QUANTITY_STALE"}]}}});
       live.quantity=q.quantity;
       if(live.lost) throw Error("lost response");
-      return Response.json({data:{inventorySetQuantities:{userErrors:[],inventoryAdjustmentGroup:{changes:[{name:"available",quantityAfterChange:live.quantity}]}}}});
+      return Response.json({data:{inventorySetQuantities:{userErrors:[],inventoryAdjustmentGroup:{changes:[{name:"available",quantityAfterChange:live.nullQuantity?null:live.quantity}]}}}});
     }
     return Response.json({data:{productVariant:{id:variant,product:{status:live.status},inventoryItem:{id:item,tracked:true,
       inventoryLevels:{nodes:[{location:{id:location,name:"Warehouse",isActive:true},quantities:[{name:"available",quantity:live.quantity}]}],
@@ -122,4 +122,22 @@ test("pilot test is restricted to a single draft location and 0 to 1",async t=>{
   assert.equal(live.quantity,0);
   await db.execute({sql:"update co_provider_connections set csv=?",args:["Handle,Title,Provider variant ID,Product status\nhat,Hat,"+variant+",DRAFT\nother,Other,gid://shopify/ProductVariant/92,DRAFT\n"]});
   assert.equal(await owner.propose(agency,client,variant,location,0,1,fetcher,true),false);
+});
+
+test("nullable Shopify quantity is reconciled with a live read on publish and restore",async t=>{
+  const {owner,editor,live,fetcher}=await fixture(t);
+  live.nullQuantity=true;
+  assert.equal(await owner.propose(agency,client,variant,location,10,15,fetcher),true);
+  const [p]=await owner.list(agency,client);
+  assert.equal(await editor.run(agency,client,p.id,"approve",fetcher),true);
+  assert.equal(await owner.run(agency,client,p.id,"publish",fetcher),true);
+  assert.equal(live.quantity,15);
+  assert.equal(await owner.run(agency,client,p.id,"restore",fetcher),true);
+  assert.equal(live.quantity,10);
+  assert.equal((await owner.list(agency,client))[0].status,"restored");
+});
+test("unexpected non-null mutation quantities remain unconfirmed",async ()=>{
+  const fetcher=async ()=>Response.json({data:{inventorySetQuantities:{userErrors:[],
+    inventoryAdjustmentGroup:{changes:[{name:"available",quantityAfterChange:99}]}}}});
+  await assert.rejects(inventoryAPI(shop,"access",fetcher).set(item,location,10,15,crypto.randomUUID()));
 });
