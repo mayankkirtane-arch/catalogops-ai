@@ -6,7 +6,7 @@ import { InventoryLookupError } from "./inventory-api";
 
 const value=(form:FormData,key:string)=>String(form.get(key)??"");
 const failed={error:true,message:"Inventory request blocked. Check access, current quantities and approval status."};
-export async function inspectInventory(_state:{message:string;variant:string;locations:{id:string;name:string;quantity:number}[]},form:FormData) {
+export async function inspectInventory(_state:{message:string;variant:string;locations:{id:string;name:string;quantity:number}[];pilotEligible?:boolean},form:FormData) {
   try {
     const session=await signedInWorkspace();
     const result=await session?.inventory.lookup(value(form,"agency"),value(form,"client"),value(form,"variant"));
