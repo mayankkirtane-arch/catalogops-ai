@@ -106,3 +106,20 @@ test("inventory rejects active products, missing permissions and invalid IDs",as
   assert.equal(await owner.lookup(agency,client,"bad",fetcher),null);
   await assert.rejects(inventoryAPI(shop,"access",fetcher).set(item,location,10,500,crypto.randomUUID()));
 });
+
+test("pilot test is restricted to a single draft location and 0 to 1",async t=>{
+  const {owner,editor,live,fetcher,db}=await fixture(t);
+  assert.equal(await owner.propose(agency,client,variant,location,10,15,fetcher,true),false);
+  live.quantity=0;
+  assert.equal(await owner.propose(agency,client,variant,location,0,2,fetcher,true),false);
+  assert.equal(await owner.propose(agency,client,variant,location,0,1,fetcher,true),true);
+  const [p]=await owner.list(agency,client);
+  assert.equal(p.pilot_test,1);
+  assert.equal(await editor.run(agency,client,p.id,"approve",fetcher),true);
+  assert.equal(await owner.run(agency,client,p.id,"publish",fetcher),true);
+  assert.equal(live.quantity,1);
+  assert.equal(await owner.run(agency,client,p.id,"restore",fetcher),true);
+  assert.equal(live.quantity,0);
+  await db.execute({sql:"update co_provider_connections set csv=?",args:["Handle,Title,Provider variant ID,Product status\nhat,Hat,"+variant+",DRAFT\nother,Other,gid://shopify/ProductVariant/92,DRAFT\n"]});
+  assert.equal(await owner.propose(agency,client,variant,location,0,1,fetcher,true),false);
+});
