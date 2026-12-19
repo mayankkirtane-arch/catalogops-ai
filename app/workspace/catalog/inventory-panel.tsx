@@ -19,7 +19,7 @@ export async function InventoryPanel({session,agency,client,owner}:{
       : <p>Inventory publishing is disabled until the platform operator configures the pilot shop and reconnects with inventory permission.</p>)}
     {rows.map(p=><article className="monitor-card" key={p.id}>
       <h3>{p.location_name} · {p.status}</h3>
-      <p>{p.variant_id} · {p.before_qty} → {p.after_qty} available</p>
+      <p>{p.pilot_test?"Pilot test · ":""}{p.variant_id} · {p.before_qty} → {p.after_qty} available</p>
       <p>Requested {new Date(p.created_at).toISOString()} · {p.operation}</p>
       {p.status==="pending" && <WorkspaceForm action={actOnInventory} label="Approve inventory change">{fields(p.id,"approve")}</WorkspaceForm>}
       {owner && ["pending","approved","conflict"].includes(p.status) &&
