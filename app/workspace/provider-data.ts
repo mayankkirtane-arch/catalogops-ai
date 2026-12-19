@@ -1,8 +1,8 @@
 import type { Client } from "@libsql/client";
-import { authorizationURL, decryptCredentials, encryptCredentials, exchangeCode, fetchProviderCatalog, newNonce, providerConfig, providerSetup, ProviderRequestError, refreshCredentials, stateHash, validTarget, verifyShopifyCallback, type Provider, type ProviderSummary } from "./provider-api.ts";
+import { inventoryConsentAllowed, verifyShopifyInventoryAccess, authorizationURL, decryptCredentials, encryptCredentials, exchangeCode, fetchProviderCatalog, newNonce, providerConfig, providerSetup, ProviderRequestError, refreshCredentials, stateHash, validTarget, verifyShopifyCallback, type Provider, type ProviderSummary } from "./provider-api.ts";
 import { catalogBytes } from "./catalog-data.ts";
 
-type Pending={state_hash:string;agency_id:string;client_id:string;user_id:string;provider:Provider;target:string;verifier:string};
+type Pending={inventory_requested:number;state_hash:string;agency_id:string;client_id:string;user_id:string;provider:Provider;target:string;verifier:string};
 type Connection={id:string;agency_id:string;client_id:string;provider:Provider;target:string;credentials:string;lease_token:string;last_sync:number|null};
 const access=(alias:string,level:"read"|"write"|"owner"="read")=>`exists(select 1 from co_members m where m.agency_id=${alias}.agency_id and m.user_id=?${level==="owner"?" and m.role='owner'":level==="write"?" and m.role in ('owner','editor')":""})`;
 const context=(r:{agency_id:string;client_id:string;provider:Provider;target:string})=>JSON.stringify([r.agency_id,r.client_id,r.provider,r.target]);
@@ -43,12 +43,14 @@ export function integrationData(db:Client,userId:string,baseURL:string){
     },
     async begin(agency:string,client:string,provider:Provider,input:string,write=false,inventory=false){
       const config=providerConfig(provider,baseURL);if(!config||!providerSetup(provider,baseURL).ready)return null;
-      const target=validTarget(provider,input),state=newNonce(),verifier=newNonce(),now=Date.now();
+      const target=validTarget(provider,input);
+      if (inventory && (provider!=="shopify" || !inventoryConsentAllowed(target))) return null;
+      const state=newNonce(),verifier=newNonce(),now=Date.now();
       const [,inserted]=await db.batch([
         {sql:"delete from co_provider_oauth where expires_at<=?",args:[now]},
-        {sql:`insert into co_provider_oauth(state_hash,agency_id,client_id,user_id,provider,target,verifier,expires_at)
-          select ?,c.agency_id,c.id,?,?,?,?,? from co_clients c where c.agency_id=? and c.id=? and ${access("c","owner")}
-          and not exists(select 1 from co_provider_connections x where (x.provider=? and x.target=?) or (x.agency_id=c.agency_id and x.client_id=c.id and x.provider=?)) on conflict do nothing`,args:[stateHash(state),userId,provider,target,verifier,now+600000,agency,client,userId,provider,target,provider]},
+        {sql:`insert into co_provider_oauth(state_hash,agency_id,client_id,user_id,provider,target,verifier,expires_at,inventory_requested)
+          select ?,c.agency_id,c.id,?,?,?,?,?,? from co_clients c where c.agency_id=? and c.id=? and ${access("c","owner")}
+          and not exists(select 1 from co_provider_connections x where (x.provider=? and x.target=?) or (x.agency_id=c.agency_id and x.client_id=c.id and x.provider=?)) on conflict do nothing`,args:[stateHash(state),userId,provider,target,verifier,now+600000,Number(inventory),agency,client,userId,provider,target,provider]},
       ],"write");
       return inserted.rowsAffected?authorizationURL(provider,target,config,state,verifier,write,inventory):null;
     },
@@ -63,15 +65,19 @@ export function integrationData(db:Client,userId:string,baseURL:string){
         if(query.get("error")==="access_denied")return {...destination,ok:false,reason:"cancelled"};
         if(!config||!code||code.length>4096||query.getAll("code").length!==1||query.has("error")||(provider==="shopify"&&!verifyShopifyCallback(query,config.secret,pending.target)))return {...destination,ok:false,reason:"authorization"};
         const credentials=await exchangeCode(provider,pending.target,config,code,pending.verifier,fetcher);
+        if (pending.inventory_requested && (provider!=="shopify" || !inventoryConsentAllowed(pending.target) ||
+          !await verifyShopifyInventoryAccess(pending.target,credentials.access,fetcher))) {
+          return {...destination,ok:false,reason:"inventory-scope"};
+        }
         // Prove access to the selected account before reserving its unique connection.
         stage="first-sync";
         const snapshot=await fetchProviderCatalog(provider,pending.target,credentials.access,fetcher);
         const now=Date.now();
         stage="connection";
-        const result=await db.execute({sql:`insert into co_provider_connections(id,agency_id,client_id,provider,target,credentials,created_at,last_attempt,last_sync,summary,csv)
-          select ?,c.agency_id,c.id,?,?,?,?,?,?,?,? from co_clients c where c.agency_id=? and c.id=? and ${access("c","owner")}
+        const result=await db.execute({sql:`insert into co_provider_connections(id,agency_id,client_id,provider,target,credentials,created_at,last_attempt,last_sync,summary,csv,inventory_enabled)
+          select ?,c.agency_id,c.id,?,?,?,?,?,?,?,?,? from co_clients c where c.agency_id=? and c.id=? and ${access("c","owner")}
           and exists(select 1 from co_provider_oauth where state_hash=? and claimed=1 and expires_at>?)
-          on conflict do nothing`,args:[crypto.randomUUID(),provider,pending.target,encryptCredentials(credentials,config.key,context(pending)),now,now,now,JSON.stringify(snapshot.summary),snapshot.csv,pending.agency_id,pending.client_id,userId,pending.state_hash,now]});
+          on conflict do nothing`,args:[crypto.randomUUID(),provider,pending.target,encryptCredentials(credentials,config.key,context(pending)),now,now,now,JSON.stringify(snapshot.summary),snapshot.csv,Number(Boolean(pending.inventory_requested)),pending.agency_id,pending.client_id,userId,pending.state_hash,now]});
         return result.rowsAffected ? {...destination,ok:true} : {...destination,ok:false,reason:stage};
       }catch(error){
         if(error instanceof ProviderRequestError){
