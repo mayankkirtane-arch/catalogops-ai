@@ -10,6 +10,7 @@ const providers=[{id:"merchant",name:"Google Merchant Center",label:"Merchant Ce
 
 type Setup=ReturnType<typeof providerSetup>;
 const errors=new Map([
+  ["inventory-scope","Shopify did not grant inventory write access. Check the app scopes and reconnect."],
   ["cancelled","Authorization was cancelled. Start again when you’re ready."],
   ["account","The provider denied product access. Check the account ID, app permissions and the account you signed in with."],
   ["limited","The provider is limiting requests. Wait a few minutes and reconnect."],
