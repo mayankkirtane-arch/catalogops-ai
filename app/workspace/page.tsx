@@ -1,3 +1,4 @@
+import { selectWorkspaceItem } from "./selection";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { signedInWorkspace } from "./server";
@@ -44,7 +45,11 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
 
   const { user, data } = session;
   const agencies = await data.agencies();
-  const agency = agencies.find(({ id }) => id === query.agency) ?? agencies[0];
+  const agency = selectWorkspaceItem(agencies, query.agency);
+  if (query.agency !== undefined && !agency) return <main className="workspace">
+    <h1>Agency unavailable</h1><p>This agency could not be selected. Open your workspace to choose an available agency.</p>
+    <Link href="/workspace">Choose an agency</Link>
+  </main>;
   const role = agency?.role;
   const canWrite = role === "owner" || role === "editor";
   const activityFilter:ActivityFilter=["feed","store","catalog","review","issue","report"].includes(query.activity??"")?query.activity as ActivityFilter:"all";
@@ -68,7 +73,11 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const visibleIssues = unresolvedIssues.filter(issue => matchesClient(issue) && (
     !attentionAssignee || (attentionAssignee === "me" ? issue.assignee_id === user.id : issue.assignee_id === null)
   ));
-  const selected = clients.find(({ id }) => id === query.client) ?? clients[0];
+  const selected = selectWorkspaceItem(clients, query.client);
+  if (query.client !== undefined && !selected) return <main className="workspace">
+    <h1>Client unavailable</h1><p>This client could not be selected for the current agency.</p>
+    <Link href={`/workspace?agency=${agency?.id ?? ""}`}>Choose a client</Link>
+  </main>;
   const [reports, issues, monitors, connections, prioritySettings, wooConnection, currentDraft] = agency && selected ? await Promise.all([
     data.reports(agency.id, selected.id), data.issues(agency.id, selected.id, typeof query.issue === "string" ? query.issue : undefined), session.monitors.list(agency.id,selected.id), session.integrations.list(agency.id,selected.id),
     role==="owner" ? session.priority.settings(agency.id,selected.id) : null,

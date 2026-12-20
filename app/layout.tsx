@@ -4,6 +4,7 @@ import Link from "next/link";
 import { publicOrigin } from "./site";
 import "./globals.css";
 import { SiteTools, CookieSettingsButton } from "./help/site-tools";
+import { SignupNavigation } from "./workspace/signup-navigation";
 
 export const metadata: Metadata = {
   title: "CatalogOps AI",
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/compare">Verify revisions</Link>
             <Link href="/guides">Guides</Link>
             <Link href="/pricing">Pricing</Link>
-            <Link className="signup-nav-link" href="/signup">Sign up</Link>
+            <SignupNavigation />
           </nav>
         </header>
         <div id="content">{children}</div>
