@@ -17,7 +17,7 @@ test("registered public descriptions stay in sync with metadata and help",()=>{
 
 test("help finds current public pages without returning duplicate links",()=>{
   const results=findHelpTopics("compare baseline revised CSV");
-  assert.ok(results.some(topic=>topic.href==="/compare"));
+  assert.equal(results[0]?.href,"/compare");
   assert.equal(new Set(results.map(topic=>topic.href)).size,results.length);
   assert.deepEqual(findHelpTopics("xyzzy unrelated"),[]);
 });
