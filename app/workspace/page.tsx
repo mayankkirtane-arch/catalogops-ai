@@ -1,5 +1,7 @@
 import { selectWorkspaceItem } from "./selection";
 import type { Metadata } from "next";
+import { WorkspaceSidebar, type WorkspaceNavGroup } from "./workspace-sidebar";
+import { Icon } from "../ui/brand";
 import Link from "next/link";
 import { signedInWorkspace } from "./server";
 import { cloudConfig } from "./config";
@@ -84,21 +86,37 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     session.woo.list(agency.id,selected.id), session.catalog.latest(agency.id,selected.id),
   ]) : [[], [], [], [], null, undefined, null];
 
-  return <main className="workspace">
-    <header className="workspace-banner">
-      <h1>Shared agency workspace</h1>
-      <div className="actions"><p>{user.email}</p>{agency && <a href="#team">{agency.name} · {role} · Team ({team.length})</a>}<a href="#join">Join agency</a>{agency && <Link href="#needs-attention">Needs attention ({attentionCount})</Link>}<Link href="#activity">Activity {unreadActivity>0&&`· ${unreadActivity} unread`}</Link><SignOutButton /><Link href="/clients">Browser-only projects</Link></div>
+  const base = agency ? `/workspace?agency=${agency.id}${selected ? `&client=${selected.id}` : ""}` : "/workspace";
+  const catalogUrl = agency && selected ? `/workspace/catalog?agency=${agency.id}&client=${selected.id}` : "";
+  const navigation: WorkspaceNavGroup[] = [
+    {label:"Workspace",links:[
+      {label:"Overview",href:"#overview",icon:"report"},
+      ...(agency ? [{label:"Needs attention",href:"#needs-attention",icon:"alert" as const,count:attentionCount},{label:"Activity inbox",href:"#activity",icon:"chat" as const,count:unreadActivity}] : []),
+      {label:"Agencies & clients",href:"#organization",icon:"folder"},
+    ]},
+    ...(agency && selected ? [{label:"Client operations",links:[
+      {label:"Product catalog",href:catalogUrl,icon:"folder" as const},
+      {label:"Feed monitoring",href:"#monitoring",icon:"report" as const},
+      {label:"Issues",href:"#issues",icon:"alert" as const},
+      {label:"Fix jobs",href:catalogUrl+"#harness",icon:"compare" as const},
+      {label:"Reports",href:"#reports",icon:"report" as const},
+      {label:"Integrations",href:"#integrations",icon:"compare" as const},
+      ...(role==="owner" ? [{label:"AI settings",href:"#ai",icon:"chat" as const}] : []),
+    ]}] : []),
+    {label:"Settings",links:[
+      ...(agency ? [{label:"Team & access",href:"#team",icon:"lock" as const},{label:"Plan & usage",href:"#plan",icon:"report" as const}] : []),
+      {label:"Join agency",href:"#join",icon:"folder"},
+      {label:"Browser projects",href:"/clients",icon:"folder"},
+    ]},
+  ];
+  return <main className="workspace app-workspace">
+    <WorkspaceSidebar agency={agency?.name} client={selected?.name} home={base} groups={navigation} clients={agency ? clients.map(c=>({label:c.name,href:`/workspace?agency=${agency.id}&client=${c.id}`,selected:c.id===selected?.id})) : []}/>
+    <div className="workspace-main">
+    <header id="overview" className="workspace-banner app-banner">
+      <div className="app-identity"><div><p className="app-breadcrumb">{agency?.name ?? "Your workspace"} <span>/</span> Overview</p><h1>Shared agency workspace</h1><p>{selected ? `Manage ${selected.name} and track agency operations.` : "Manage clients, catalog operations and your team."}</p></div><div className="workspace-account"><span className="account-avatar" aria-hidden="true">{(user.email||"U").charAt(0).toUpperCase()}</span><div><strong>{user.email}</strong><small>{role ?? "Member"}</small></div><SignOutButton/></div></div>
+      {agency && selected && <div className="actions app-quick-actions"><Link className="button-link" href={catalogUrl}><Icon name="folder"/>Open catalog</Link>{canWrite && <Link className="outline-button button-link" href={`/agencies?cloudClient=${selected.id}`}><Icon name="upload"/>Run feed audit</Link>}<a href="#integrations">Manage connections <Icon name="arrow" size={16}/></a></div>}
     </header>
-    {agency && selected && <nav className="workspace-section-nav" aria-label="Client sections">
-      <strong>{selected.name}</strong>
-      <a href="#monitoring">Feeds</a>
-      <Link href={`/workspace/catalog?agency=${agency.id}&client=${selected.id}`}>Catalog</Link>
-      <Link href={`/workspace/catalog?agency=${agency.id}&client=${selected.id}#harness`}>Automatic fix jobs</Link>
-      <a href="#issues">Issues</a>
-      <a href="#reports">Reports</a>
-      <a href="#integrations">Integrations</a>
-      {role==="owner" && <a href="#ai">AI settings</a>}
-    </nav>}
+    {agency&&overview&&<AgencyDashboard agency={agency.id} overview={overview[0]} schedule={overview[1]} history={overview[2]} canWrite={canWrite} allowed={Boolean(plan?.limits.scheduled)}/>}
     {agency && <section id="needs-attention" className="workspace-card">
       <h2>Needs attention</h2>
       <form method="get" action="/workspace#needs-attention" className="activity-filters">
@@ -154,50 +172,6 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       </ul> : <p>No unresolved issues match these filters.</p>}
     </section>}
     {agency&&<ActivityInbox agency={agency.id} client={selected?.id} events={activity} unread={unreadActivity} filter={activityFilter} unreadOnly={unreadOnly}/>}
-    <div className="client-workspace">
-      <section className="workspace-card">
-        <h2>Agencies</h2>
-        <ul className="client-list">{agencies.map(({ id, name }) => <li key={id}>
-          <Link href={`/workspace?agency=${id}`} aria-current={id === agency?.id ? "page" : undefined}>{name}</Link>
-        </li>)}</ul>
-        <WorkspaceForm action={createAgency} label="Create agency">
-          <label>Agency name<input name="name" required maxLength={100} /></label>
-        </WorkspaceForm>
-        <h2 id="join">Join an agency</h2>
-        <WorkspaceForm action={acceptInvite} label="Join agency">
-          <label>Invitation code<input name="token" required maxLength={36} /></label>
-        </WorkspaceForm>
-        {agency && <>
-          <h2>Clients</h2>
-          <ul className="client-list">{clients.map(({ id, name }) => <li key={id}>
-            <Link href={`/workspace?agency=${agency.id}&client=${id}`} aria-current={id === selected?.id ? "page" : undefined}>{name}</Link>
-          </li>)}</ul>
-          {canWrite && plan && plan.used.clients<plan.limits.clients && <WorkspaceForm action={createCloudClient} label="Add client">
-            <input type="hidden" name="agency" value={agency.id} />
-            <label>Client name<input name="name" required maxLength={100} /></label>
-          </WorkspaceForm>}
-        </>}
-      </section>
-      <div>
-        {plan&&<section className="workspace-card"><h2>{plan.limits.name} plan</h2><p>{plan.source==="preview"?"Complimentary development preview — no subscription or charge.":plan.source==="free"?"Free workspace — no payment required.":"Subscription entitlement."}</p><div className="plan-usage">{(["clients","seats","monitors","connections","reports"] as const).map(key=><div key={key}><span>{key==="reports"?"Reports this month":key[0].toUpperCase()+key.slice(1)}</span><strong>{plan.used[key]} / {plan.limits[key]}</strong></div>)}</div><Link href="/pricing">Compare plans</Link></section>}
-        {agency&&overview&&<AgencyDashboard agency={agency.id} overview={overview[0]} schedule={overview[1]} history={overview[2]} canWrite={canWrite} allowed={Boolean(plan?.limits.scheduled)}/>}
-        {agency && <section className="workspace-card">
-          <h2 id="team">{agency.name} team</h2>
-          <ul className="cloud-issues">{team.map(({ user_id, email, role: memberRole }) => <li key={user_id}>
-            {email}{user_id===user.id && " (you)"} · {memberRole}
-            {role === "owner" && memberRole !== "owner" && <WorkspaceForm action={changeMember} label="Update access">
-              <input type="hidden" name="agency" value={agency.id} /><input type="hidden" name="user" value={user_id} />
-              <label>Access for {email}<select name="role" defaultValue={memberRole}>
-                <option value="editor">Editor</option><option value="viewer">Viewer</option><option value="remove">Remove access</option>
-              </select></label>
-            </WorkspaceForm>}
-          </li>)}</ul>
-          {role === "owner" && plan && plan.used.seats<plan.limits.seats && <WorkspaceForm action={inviteTeammate} label="Create invitation">
-            <input type="hidden" name="agency" value={agency.id} />
-            <label>Teammate email<input type="email" name="email" required maxLength={254} /></label>
-            <label>Role<select name="role"><option value="editor">Editor · audits and issues</option><option value="viewer">Viewer · read only</option></select></label>
-          </WorkspaceForm>}
-        </section>}
         {agency && selected && <>
           <section className="workspace-card"><h2>Product catalog</h2><p>Manage a persistent draft, edit products and track revisions.</p><Link className="button-link" href={`/workspace/catalog?agency=${agency.id}&client=${selected.id}`}>Open product catalog</Link></section>
           <MonitorPanel owner={role==="owner"} baseURL={config.baseURL} agency={agency.id} client={selected.id} monitors={monitors} canWrite={canWrite} canAdd={Boolean(plan&&plan.used.monitors<plan.limits.monitors)} minHours={plan?.limits.minHours??24}/>
@@ -246,7 +220,49 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
             </li>)}</ul> : <p>No issues added yet.</p>}
           </section>
         </>}
-      </div>
+    <section id="organization" className="workspace-card organization-card">
+      <h2>Manage agencies &amp; clients</h2>
+      <div className="organization-grid"><div>
+        <h3>Agencies</h3>
+        <ul className="client-list">{agencies.map(({ id, name }) => <li key={id}>
+          <Link href={`/workspace?agency=${id}`} aria-current={id === agency?.id ? "page" : undefined}>{name}</Link>
+        </li>)}</ul>
+        <WorkspaceForm action={createAgency} label="Create agency">
+          <label>Agency name<input name="name" required maxLength={100} /></label>
+        </WorkspaceForm>
+        <h3 id="join">Join an agency</h3>
+        <WorkspaceForm action={acceptInvite} label="Join agency">
+          <label>Invitation code<input name="token" required maxLength={36} /></label>
+        </WorkspaceForm>
+        </div>{agency && <div>
+          <h3>Clients</h3>
+          <ul className="client-list">{clients.map(({ id, name }) => <li key={id}>
+            <Link href={`/workspace?agency=${agency.id}&client=${id}`} aria-current={id === selected?.id ? "page" : undefined}>{name}</Link>
+          </li>)}</ul>
+          {canWrite && plan && plan.used.clients<plan.limits.clients && <WorkspaceForm action={createCloudClient} label="Add client">
+            <input type="hidden" name="agency" value={agency.id} />
+            <label>Client name<input name="name" required maxLength={100} /></label>
+          </WorkspaceForm>}
+        </div>}</div>
+      </section>
+        {plan&&<section className="workspace-card" id="plan"><h2>{plan.limits.name} plan</h2><p>{plan.source==="preview"?"Complimentary development preview — no subscription or charge.":plan.source==="free"?"Free workspace — no payment required.":"Subscription entitlement."}</p><div className="plan-usage">{(["clients","seats","monitors","connections","reports"] as const).map(key=><div key={key}><span>{key==="reports"?"Reports this month":key[0].toUpperCase()+key.slice(1)}</span><strong>{plan.used[key]} <small>/ {plan.limits[key]}</small></strong><progress aria-label={key+" usage"} max={Math.max(1,plan.limits[key])} value={Math.max(0,Math.min(plan.used[key],plan.limits[key]))}/></div>)}</div><Link href="/pricing">Compare plans</Link></section>}
+        {agency && <section className="workspace-card">
+          <h2 id="team">{agency.name} team</h2>
+          <ul className="cloud-issues">{team.map(({ user_id, email, role: memberRole }) => <li key={user_id}>
+            {email}{user_id===user.id && " (you)"} · {memberRole}
+            {role === "owner" && memberRole !== "owner" && <WorkspaceForm action={changeMember} label="Update access">
+              <input type="hidden" name="agency" value={agency.id} /><input type="hidden" name="user" value={user_id} />
+              <label>Access for {email}<select name="role" defaultValue={memberRole}>
+                <option value="editor">Editor</option><option value="viewer">Viewer</option><option value="remove">Remove access</option>
+              </select></label>
+            </WorkspaceForm>}
+          </li>)}</ul>
+          {role === "owner" && plan && plan.used.seats<plan.limits.seats && <WorkspaceForm action={inviteTeammate} label="Create invitation">
+            <input type="hidden" name="agency" value={agency.id} />
+            <label>Teammate email<input type="email" name="email" required maxLength={254} /></label>
+            <label>Role<select name="role"><option value="editor">Editor · audits and issues</option><option value="viewer">Viewer · read only</option></select></label>
+          </WorkspaceForm>}
+        </section>}
     </div>
   </main>;
 }
