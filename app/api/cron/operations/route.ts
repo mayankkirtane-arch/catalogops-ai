@@ -1,3 +1,4 @@
+import { runApprovedPublications } from "../../../workspace/publish-automation.ts";
 import { timingSafeEqual } from "node:crypto";
 import { cloudConfig } from "../../../workspace/config.ts";
 import { connectTurso } from "../../../workspace/auth.ts";
@@ -37,6 +38,7 @@ export async function GET(request: Request) {
       ["verification", () => verifyHarnessReleases(db)],
       ["connections", () => syncDueConnections(db, config.baseURL)],
       ["publications", () => checkPublications(db, config.baseURL)],
+      ["approved-publishing", () => runApprovedPublications(db, config.baseURL)],
     ] as const;
     for (const [name, run] of tasks) {
       const jobStarted = Date.now();

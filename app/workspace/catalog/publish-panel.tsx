@@ -29,6 +29,19 @@ async function publish(_state:{message:string}, form:FormData) {
   }
 }
 
+async function setAutomation(_state:{message:string}, form:FormData) {
+  "use server";
+  const [agency,client,connection]=["agency","client","connection"].map(k=>String(form.get(k)??""));
+  const on=form.get("enabled")==="yes";
+  if (![agency,client,connection].every(v=>/^[0-9a-f-]{36}$/i.test(v)) ||
+    (on && form.get("confirm")!=="yes")) return {error:true,message:"Confirm the automation permissions first."};
+  const session=await signedInWorkspace();
+  if (!session || !await session.publishing.setAutomation(agency,client,connection,on).catch(()=>false))
+    return {error:true,message:"Could not update automation. Check owner access and the approved change."};
+  revalidatePath("/workspace/catalog");
+  return {message:on?"Automatic publishing enabled for this connection.":"Automatic publishing disabled."};
+}
+
 export async function PublishPanel({session,agency,client}:{
   session:NonNullable<Awaited<ReturnType<typeof signedInWorkspace>>>; agency:string; client:string;
 }) {
@@ -41,6 +54,21 @@ export async function PublishPanel({session,agency,client}:{
   return <section className="workspace-card" id="publish">
     <h2>Publish an approved product change</h2>
     <p>Owner access only. Start with a complete provider snapshot, edit one title or Shopify variant price (up to 5%) and have a teammate approve the latest revision. Shopify products must be in Draft status with a single variant, including when restoring a change. Inventory changes require a separate workflow.</p>
+    <h3>Automatic publishing</h3>
+    <p>Owners can opt in per connection. Only the same eligible, independently approved changes shown below
+      can be published automatically. Live values and permissions are checked again before writing.</p>
+    {data.policies.map(policy=><WorkspaceForm key={policy.connection} action={setAutomation} label="Disable automatic publishing">
+      <input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/>
+      <input type="hidden" name="connection" value={policy.connection}/>
+      <p>Enabled for {policy.target}</p>
+    </WorkspaceForm>)}
+    {data.proposals.filter(p=>!data.policies.some(policy=>policy.connection===p.connection)).map(p=>
+      <WorkspaceForm key={p.connection} action={setAutomation} label="Enable automatic publishing">
+        <input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/>
+        <input type="hidden" name="connection" value={p.connection}/><input type="hidden" name="enabled" value="yes"/>
+        <label><input type="checkbox" name="confirm" value="yes" required/> Authorize future eligible,
+          independently approved changes for {p.target}.</label>
+      </WorkspaceForm>)}
     {data.proposals.length===0 && <p>No eligible change. Sync the provider after each release.</p>}
     {data.proposals.map(p=><article className="monitor-card" key={p.connection}>
       <h3>{p.target} · Revision {p.revision}</h3>
