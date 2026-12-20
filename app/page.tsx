@@ -36,6 +36,8 @@ export default function Home() {
         <section><h2>Verify a revised feed</h2><p>Compare two exports. See cleared issues, new findings, and offers that dropped out of the feed.</p><Link href="/compare">Open revision review</Link></section>
       </div>
       <section><h2>Work through common feed errors</h2><ul className="guide-links">
+        <li><Link href="/tools/shopify-feed-checker">Shopify product CSV checker</Link></li>
+        <li><Link href="/tools/google-shopping-feed-checker">Google Shopping feed CSV checker</Link></li>
         <li><Link href="/guides/invalid-gtin">Invalid GTIN</Link></li>
         <li><Link href="/guides/merchant-center-price-mismatch">Merchant Center price mismatch</Link></li>
         <li><Link href="/guides/missing-feed-attributes">Missing feed attributes</Link></li>
