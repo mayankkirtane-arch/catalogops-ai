@@ -31,7 +31,7 @@ export function SiteTools() {
   const [open,setOpen]=useState(false);
   const [question,setQuestion]=useState("");
   const [messages,setMessages]=useState<Message[]>([]);
-  const [previous,setPrevious]=useState<string>();
+  const [context,setContext]=useState<{topicId:string;step:number}>();
   const [busy,setBusy]=useState(false);
   async function ask(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,12 +40,12 @@ export function SiteTools() {
     setMessages(m=>[...m,{role:"user" as const,text}].slice(-20));setQuestion("");setBusy(true);
     try {
       const response=await fetch("/api/help",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({question:text,previous})});
+        body:JSON.stringify({question:text,previous:context?.topicId,step:context?.step})});
       if(!response.ok)throw Error("Unavailable");
-      const result=await response.json() as {answer:string;sources:Source[]};
+      const result=await response.json() as {answer:string;sources:Source[];context?:{topicId:string;step:number}};
       if(typeof result.answer!=="string"||!Array.isArray(result.sources))throw Error("Invalid response");
       setMessages(m=>[...m,{role:"assistant" as const,text:result.answer,sources:result.sources}].slice(-20));
-      setPrevious(result.sources[0]?.id);
+      setContext(result.context && typeof result.context.topicId==="string" && Number.isSafeInteger(result.context.step) ? result.context : undefined);
     } catch {
       setMessages(m=>[...m,{role:"assistant" as const,text:"Help is temporarily unavailable. Visit the guides at /guides."}].slice(-20));
     } finally {setBusy(false);}
@@ -55,7 +55,7 @@ export function SiteTools() {
       <header><strong>CatalogOps help</strong><button type="button" onClick={()=>setOpen(false)} aria-label="Close help">Close</button></header>
       <p className={styles.note}>Answers use public site guides. Questions may be sent to the AI provider when enabled. Avoid sharing secrets or private data.</p>
       <div className={styles.messages} role="log" aria-live="polite">
-        {!messages.length&&<p>Ask about CSV checks, monitoring, integrations or your workspace.</p>}
+        {!messages.length&&<p>Ask about CSV checks, monitoring, integrations or your workspace. After an answer, ask for steps or say “next”.</p>}
         {messages.map((m,i)=><div key={i} className={m.role==="user"?styles.user:styles.answer}>
           <strong>{m.role==="user"?"You":"Help"}</strong><p>{m.text}</p>
           {m.sources?.map(s=><a key={s.id} href={s.href}>{s.title}</a>)}
