@@ -89,7 +89,10 @@ export function integrationData(db:Client,userId:string,baseURL:string){
       }catch(error){
         if(error instanceof ProviderRequestError){
           if(error.status===429)stage="limited";
-          else if(stage==="registration")stage="registration-denied";
+          else if(stage==="registration"){
+            const reason=["ALREADY_REGISTERED","PERMISSION_DENIED","UNAUTHENTICATED","INVALID_ARGUMENT","FAILED_PRECONDITION","NOT_FOUND","ALREADY_EXISTS"].includes(error.reason)?error.reason:"";
+            stage=reason?"registration-"+reason:"registration-http-"+error.status;
+          }
           else if(stage==="first-sync"&&[401,403,404].includes(error.status))stage="account";
         }
         return {...destination,ok:false,reason:stage};
