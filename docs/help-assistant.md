@@ -2,8 +2,11 @@
 
 The assistant searches curated public topics and the existing troubleshooting
 guides. It never reads private workspace records. Answers include links to the
-relevant public documentation. Add topics in `app/help/knowledge.ts` when
-public features change.
+relevant public documentation. Public page descriptions are shared with SEO through `app/site-public-pages.ts`.
+Add new public pages there and update their descriptions as features change.
+The index includes these entries and the guides in `app/guides/content.ts`
+automatically at build time. Detailed workflow topics live in
+`app/help/knowledge.ts`. Private pages and customer records are never indexed.
 
 Guide answers work without an AI key. To enable optional AI phrasing in Vercel:
 
