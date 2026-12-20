@@ -16,7 +16,7 @@ test("guided help advances and stops at the last step",()=>{
 
 test("new questions replace context and unknown questions remain unanswered",()=>{
   const result=resolveHelp("pricing","checker",1);
-  assert.equal(result.context?.topicId,"pricing");
+  assert.equal(result.topics[0]?.href,"/pricing");
   assert.equal(result.context?.step,-1);
   assert.equal(resolveHelp("xyzzy unrelated","checker",1).topics.length,0);
   assert.equal(resolveHelp("next","unknown",1).topics.length,0);
