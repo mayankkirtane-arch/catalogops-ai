@@ -25,3 +25,11 @@ rate limiting before a public launch to reduce abuse.
 The cookie notice records acknowledgment of essential cookies. No analytics
 or advertising cookies are introduced. Review and update consent controls
 before adding any optional tracking.
+
+## Guided help
+
+The current chat session can request “step by step”, “next”, or an example.
+The server resolves follow-ups against public topics and validated step numbers.
+A new question searches the public index again. Context lives in the open page
+session and is not saved to customer records. Guided responses use reviewed
+steps and do not require an AI provider.
