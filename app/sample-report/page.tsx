@@ -1,3 +1,4 @@
+import { Icon } from "../ui/brand";
 import Link from "next/link";
 import { importCatalog, parseFeed, suggestMapping } from "../catalog";
 import { AuditMetrics, FindingTable } from "../audit-summary";
@@ -17,15 +18,15 @@ export default function SampleReport() {
   const summary = summarizeFindings(findings);
 
   return (
-    <main className="sample-report">
+    <main className="sample-report report-page">
       <div className="actions report-controls">
         <PrintButton />
         <Link href="/feed-checker">Back to feed checker</Link>
       </div>
-      <header>
-        <p className="report-brand">CatalogOps AI</p>
+      <header className="report-heading">
+        <p className="report-brand"><Icon name="report" size={20}/> CatalogOps AI</p>
         <h1>Sample product feed audit</h1>
-        <p>Synthetic Google Shopping catalog · {validationSampleName}</p>
+        <p>Synthetic Google Shopping catalog · {validationSampleName}</p><span className="report-label">Sample data</span>
       </header>
       <section>
         <h2>Executive summary</h2>

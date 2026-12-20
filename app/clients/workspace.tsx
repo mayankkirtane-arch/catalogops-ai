@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "../ui/brand";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient, deleteReport, getReportCsv, listClients, listReports, reportTypes, type ClientProject, type SavedReport } from "../client-storage";
 import { downloadCsv } from "../download";
@@ -83,9 +84,9 @@ export default function ClientWorkspace() {
 
   return <>
     {error && <p role="alert">{error}</p>}
-    <div className="client-workspace">
+    <div className="client-workspace local-projects">
       <section className="workspace-card">
-        <h2>Clients</h2>
+        <div className="audit-heading"><h2>Clients</h2>{clients&&<span className="project-count">{clients.length}</span>}</div>
         <form className="client-form" onSubmit={addProject}>
           <label>Client or store name<input value={name} maxLength={100} required disabled={!clients || busy}
             onChange={(event) => setName(event.target.value)} /></label>
@@ -93,7 +94,7 @@ export default function ClientWorkspace() {
         </form>
         {clients?.length ? <ul className="client-list">
           {clients.map(({ id, name }) => <li key={id}><button type="button" aria-pressed={selected === id}
-            onClick={() => { setSelected(id); setFilter("all"); setError(""); }}>{name}</button></li>)}
+            onClick={() => { setSelected(id); setFilter("all"); setError(""); }}><Icon name="folder" size={17}/><span>{name}</span></button></li>)}
         </ul> : clients && <p className="muted">No projects saved yet.</p>}
       </section>
       <section className="workspace-card">
@@ -115,7 +116,7 @@ export default function ClientWorkspace() {
                 <button type="button" className="outline-button" disabled={removing !== ""} aria-label={`Remove ${reportTypes[report.kind]}`} onClick={() => void remove(report)}>Remove</button></div>
             </li>)}</ul> : <p>No reports of this type.</p>}
           </div> : <p role="status">{visible ? "Run an audit or comparison and save the result to start this project’s history." : "Loading reports…"}</p>}
-        </> : <p>{clients ? "Create or select a client project." : "Loading projects…"}</p>}
+        </> : <div className="project-empty"><span className="upload-symbol"><Icon name="folder" size={27}/></span><h3>{clients?"Choose a client project":"Loading projects…"}</h3>{clients&&<p>Create a client using the form to start its report history.</p>}</div>}
       </section>
     </div>
   </>;

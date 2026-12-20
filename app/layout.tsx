@@ -27,11 +27,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <div id="content" tabIndex={-1}>{children}</div>
         <SiteTools />
         <footer className="site-footer">
-          <Wordmark />
-          <Link href="/sample-report">Sample report</Link>
-          <Link href="/agencies">Agency checker</Link>
-          <Link href="/cookies">Cookies</Link>
-          <CookieSettingsButton />
+          <div className="footer-brand"><Wordmark/><p>Catalog auditing, corrections and revision verification for commerce teams.</p></div>
+          <nav aria-label="Product tools"><strong>Product</strong><Link href="/feed-checker">Free checker</Link><Link href="/agencies">Agency checker</Link><Link href="/compare">Verify revisions</Link><Link href="/workspace">Agency workspace</Link></nav>
+          <nav aria-label="Resources"><strong>Resources</strong><Link href="/guides">Feed guides</Link><Link href="/sample-report">Sample report</Link><Link href="/pricing">Pricing</Link></nav>
+          <nav aria-label="Privacy"><strong>Privacy</strong><Link href="/cookies">Cookies</Link><CookieSettingsButton/></nav>
         </footer>
       </body>
     </html>

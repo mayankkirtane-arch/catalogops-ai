@@ -1,3 +1,4 @@
+import { AuthBenefits } from "../ui/auth-benefits";
 import { selectWorkspaceItem } from "./selection";
 import type { Metadata } from "next";
 import { WorkspaceSidebar, type WorkspaceNavGroup } from "./workspace-sidebar";
@@ -36,13 +37,14 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   </main>;
 
   const session = await signedInWorkspace();
-  if (!session) return <main className="prose workspace">
-    <header className="workspace-banner"><h1>Sign in to your agency</h1><p>Use the work email associated with your agency or invitation.</p></header>
-    <section>
+  if (!session) return <main className="signup-page">
+    <AuthBenefits mode="signin"/>
+    <section className="signup-card" aria-labelledby="signin-heading"><h2 id="signin-heading">Welcome back</h2><p className="auth-subtitle">Sign in to your shared workspace.</p>
       {query.google === "error" && <p role="alert">Google sign-in wasn’t completed. Try again.</p>}
       <SignInForm canEmail={Boolean(config.mail)} canGoogle={Boolean(config.google)} />
       <p>New to CatalogOps? <Link href="/signup">Create an account</Link></p>
-    </section><Link href="/clients">Use browser-only projects</Link>
+      <Link href="/clients" className="auth-secondary-link">Use browser-only projects</Link>
+    </section>
   </main>;
 
   const { user, data } = session;
