@@ -1,63 +1,46 @@
 import Link from "next/link";
-import { importCatalog, parseFeed, suggestMapping } from "./catalog";
-import { validateCatalog } from "./validation";
+import Image from "next/image";
 import { Icon } from "./ui/brand";
-import { summarizeFindings } from "./audit";
-import { validationSampleCsv } from "./validation-sample";
 import { pageMetadata } from "./site";
 
 export const metadata = pageMetadata("Free Shopify & Google Shopping Feed Checker | CatalogOps AI",
   "Check a Shopify or Google Shopping product CSV for feed errors. Review affected rows and export audit reports for your store or clients.", "/");
 
 export default function Home() {
-  const feed = parseFeed(validationSampleCsv);
-  const catalog = importCatalog(feed, suggestMapping(feed.headers));
-  const findings = validateCatalog(catalog.variants, "google");
-  const summary = summarizeFindings(findings);
-  const total = catalog.variants.length;
-  const clean = total - summary.affectedRows;
-  const share = total ? clean / total * 100 : 0;
-  const examples = [
-    ["invalid-price", "Invalid price"], ["duplicate-id", "Duplicate offer ID"], ["missing-image", "Missing image URL"],
-  ].flatMap(([code, label]) => {
-    const finding = findings.find(item => item.code === code);
-    return finding ? [{ ...finding, label }] : [];
-  });
   return (
     <main className="marketing home">
       <div className="hero">
         <div className="hero-copy">
           <p className="eyebrow">Shopify &amp; Google Shopping</p>
-          <h1>Find product feed errors.<br/><span>Verify your fixes.</span></h1>
-          <p className="hero-description">Check your product CSV for errors, see which rows need attention, and compare the corrected feed with the original.</p>
+          <h1>Find product feed errors<span>.</span></h1>
+          <p className="hero-description">See exactly where your CSV needs work. Fix the flagged rows, then compare both files to verify your changes.</p>
           <div className="actions">
-            <Link className="button-link" href="/feed-checker"><Icon name="upload"/>Check a CSV for free</Link>
-            <Link className="text-action" href="/sample-report">View sample report <Icon name="arrow" size={17}/></Link>
+            <Link className="button-link" href="/feed-checker">Check a CSV for free <Icon name="arrow" size={19}/></Link>
+            <Link className="text-action" href="/sample-report">View sample report <Icon name="arrow" size={16}/></Link>
           </div>
-          <p className="muted privacy-note"><Icon name="lock" size={15}/>No signup required. Your CSV stays in your browser.</p>
+          <p className="muted privacy-note"><Icon name="lock" size={14}/>No signup required. Your file stays in your browser.</p>
         </div>
-        <article className="hero-report" aria-labelledby="sample-title">
-          <header><h2 id="sample-title"><Icon name="report" size={21}/>Feed audit</h2><span className="sample-tag">Sample data</span></header>
-          <div className="health">
-            <div className="health-ring">
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle cx="60" cy="60" r="54" />
-                <circle cx="60" cy="60" r="54" pathLength="100" strokeDasharray={share+" 100"} transform="rotate(-90 60 60)" />
-              </svg>
-              <strong>{Math.round(share)}%</strong><span>Clean rows</span>
+        <figure className="product-example">
+          <div className="product-stage">
+            <Image src="/runner.webp" width={1200} height={800} alt="Orange running shoe in an example product listing" unoptimized priority/>
+            <div className="price-pin">
+              <div className="price-label">
+                <span>Price</span>
+                <strong>129.00<span className="currency"> USD</span></strong>
+                <span className="original-note"><Icon name="alert" size={15}/>Missing currency</span>
+                <span className="corrected-note"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><path d="m6 10 3 3 5-6"/></svg>Currency added</span>
+              </div>
             </div>
-            <dl>
-              <div><dt>Variants checked</dt><dd>{total}</dd></div>
-              <div><dt><i className="dot error"/>Errors</dt><dd>{summary.errors}</dd></div>
-              <div><dt><i className="dot warning"/>Warnings</dt><dd>{summary.warnings}</dd></div>
-            </dl>
           </div>
-          <h3>Findings to review</h3>
-          {examples.map(item => <details key={item.code}>
-            <summary><Icon name="alert" size={16}/>{item.label}<span>Row {item.row}</span></summary>
-            <p>{item.message}</p>
-          </details>)}
-        </article>
+          <figcaption>
+            <span>Google Shopping example</span>
+            <fieldset className="feed-switch">
+              <legend>Compare prices for this example product</legend>
+              <label><input type="radio" name="listing" defaultChecked value="original" aria-label="Original price, 129.00, missing currency"/>Original</label>
+              <label><input type="radio" name="listing" value="corrected" aria-label="Corrected price, 129.00 USD"/>Corrected</label>
+            </fieldset>
+          </figcaption>
+        </figure>
       </div>
       <div className="service-grid">
         <section>
@@ -73,7 +56,7 @@ export default function Home() {
           <Link className="text-action" href="/compare">Verify revisions <Icon name="arrow" size={16}/></Link>
         </section>
       </div>
-      <section><h2>Work through common feed errors</h2><ul className="guide-links">
+      <section><h2>Common feed errors</h2><ul className="guide-links">
         <li><Link href="/guides/invalid-gtin">Invalid GTIN</Link></li>
         <li><Link href="/guides/merchant-center-price-mismatch">Merchant Center price mismatch</Link></li>
         <li><Link href="/guides/missing-feed-attributes">Missing feed attributes</Link></li>

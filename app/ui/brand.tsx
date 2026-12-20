@@ -23,9 +23,9 @@ export function Icon({name, size=18}: {name:keyof typeof paths; size?:number}) {
 export function Wordmark() {
   return <Link className="wordmark" href="/" aria-label="CatalogOps AI home">
     <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-      <path d="M2 24.5 18 33l16-8.5V20l-16 8.5L2 20Z" fill="#0f766e"/>
-      <path d="M2 17.5 18 26l16-8.5V13l-16 8.5L2 13Z" fill="#0d9488"/>
-      <path d="M2 10.5 18 2l16 8.5L18 19Z" fill="#14b8a6"/>
+      <path d="M2 24.5 18 33l16-8.5V20l-16 8.5L2 20Z" fill="#a82e08"/>
+      <path d="M2 17.5 18 26l16-8.5V13l-16 8.5L2 13Z" fill="#ed490b"/>
+      <path d="M2 10.5 18 2l16 8.5L18 19Z" fill="#ff702e"/>
       <path d="m12.5 10.5 4 2.2 7-4" stroke="white" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/>
     </svg>
     <span>CatalogOps <span className="brand-ai">AI</span></span>
