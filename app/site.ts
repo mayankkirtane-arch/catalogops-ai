@@ -1,3 +1,4 @@
+import { publicPage } from "./site-public-pages.ts";
 import type { Metadata } from "next";
 
 export function publicOrigin() {
@@ -10,6 +11,7 @@ export function publicOrigin() {
 }
 
 export function pageMetadata(title: string, description: string, path: string): Metadata {
+  description = publicPage(path)?.description ?? description;
   const origin = publicOrigin();
   const canonical = origin ? new URL(path, origin).href : undefined;
   return { title, description, alternates: canonical ? { canonical } : undefined,
