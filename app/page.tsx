@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import { Icon } from "./ui/brand";
 import { pageMetadata } from "./site";
 
@@ -11,35 +10,45 @@ export default function Home() {
     <main className="marketing home">
       <div className="hero">
         <div className="hero-copy">
-          <p className="eyebrow">Shopify &amp; Google Shopping</p>
-          <h1>Find product feed errors<span>.</span></h1>
-          <p className="hero-description">See exactly where your CSV needs work. Fix the flagged rows, then compare both files to verify your changes.</p>
+          <p className="eyebrow">Catalog operations for e-commerce</p>
+          <h1>Find product feed errors.<br/><span>Keep catalogs healthy.</span></h1>
+          <p className="hero-description">Audit product feeds, prepare corrections, and verify every revision. One workspace for your stores and client catalogs.</p>
           <div className="actions">
             <Link className="button-link" href="/feed-checker">Check a CSV for free <Icon name="arrow" size={19}/></Link>
-            <Link className="text-action" href="/sample-report">View sample report <Icon name="arrow" size={16}/></Link>
+            <Link className="text-action" href="/workspace">Explore the workspace <Icon name="arrow" size={16}/></Link>
           </div>
           <p className="muted privacy-note"><Icon name="lock" size={14}/>No signup required. Your file stays in your browser.</p>
         </div>
-        <figure className="product-example">
-          <div className="product-stage">
-            <Image src="/runner.webp" width={1200} height={800} alt="Orange running shoe in an example product listing" unoptimized priority/>
-            <div className="price-pin">
-              <div className="price-label">
-                <span>Price</span>
-                <strong>129.00<span className="currency"> USD</span></strong>
-                <span className="original-note"><Icon name="alert" size={15}/>Missing currency</span>
-                <span className="corrected-note"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><path d="m6 10 3 3 5-6"/></svg>Currency added</span>
-              </div>
+        <figure className="catalog-flow" aria-labelledby="flow-caption">
+          <div className="flow-top">
+            <div className="flow-title"><Icon name="report" size={18}/> Catalog workflow</div>
+            <span className="flow-example">Illustrative example</span>
+          </div>
+          <div className="flow-path">
+            <div className="flow-input">
+              <div className="flow-heading"><span className="flow-step-icon"><Icon name="upload" size={20}/></span><div><strong>Import</strong><small>Product catalog</small></div></div>
+              <div className="flow-file"><Icon name="report" size={23}/><div><strong>products.csv</strong><small>Google Shopping feed</small></div><span className="flow-file-ext">CSV</span></div>
+              <div className="flow-record"><span>Offer ID</span><code>SKU-1042</code></div>
+              <div className="flow-record"><span>Price</span><code className="flow-invalid">24.00</code></div>
+              <div className="flow-record"><span>Currency</span><code className="flow-invalid">Missing</code></div>
+            </div>
+            <div className="flow-connector" aria-hidden="true"><span/><i/></div>
+            <div className="flow-engine">
+              <div className="flow-core" aria-hidden="true"><div className="flow-orbit orbit-outer"/><div className="flow-orbit orbit-inner"/><div className="flow-chip"><i/><i/><i/><b>AI</b><i/><i/><i/></div></div>
+              <div className="flow-engine-title"><strong>Validate &amp; correct</strong><small>Catalog rules + review</small></div>
+              <div className="flow-issue"><Icon name="alert" size={15}/><span>Missing currency detected</span></div>
+              <div className="flow-resolution"><span>Proposed correction</span><code>USD</code></div>
+            </div>
+            <div className="flow-connector flow-out" aria-hidden="true"><span/><i/></div>
+            <div className="flow-output">
+              <div className="flow-heading"><span className="flow-step-icon flow-check" aria-hidden="true">✓</span><div><strong>Verify</strong><small>Compare revisions</small></div></div>
+              <div className="flow-file flow-ready"><Icon name="report" size={23}/><div><strong>corrected.csv</strong><small>Reviewed example</small></div><span className="flow-file-ext">CSV</span></div>
+              <div className="flow-record"><span>Offer ID</span><code>SKU-1042</code></div>
+              <div className="flow-record"><span>Price</span><code>24.00</code></div>
+              <div className="flow-record"><span>Currency</span><code className="flow-valid">USD&nbsp;✓</code></div>
             </div>
           </div>
-          <figcaption>
-            <span>Google Shopping example</span>
-            <fieldset className="feed-switch">
-              <legend>Compare prices for this example product</legend>
-              <label><input type="radio" name="listing" defaultChecked value="original" aria-label="Original price, 129.00, missing currency"/>Original</label>
-              <label><input type="radio" name="listing" value="corrected" aria-label="Corrected price, 129.00 USD"/>Corrected</label>
-            </fieldset>
-          </figcaption>
+          <figcaption id="flow-caption"><span><i className="flow-status"/>Trace a change from original feed to verified revision.</span><Link href="/sample-report" className="flow-link">View sample report <Icon name="arrow" size={15}/></Link></figcaption>
         </figure>
       </div>
       <div className="service-grid">
