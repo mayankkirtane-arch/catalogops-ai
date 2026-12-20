@@ -376,10 +376,10 @@ body:has(.home) { background:white; }
 .hero .text-action { font-weight:540; }
 .privacy-note { display:flex; align-items:center; gap:.42rem; font-size:.82rem; margin:1.15rem 0 0; }
 .product-example { min-width:0; margin:0; }
-.product-stage { position:relative; isolation:isolate; }
+.product-stage { position:relative; isolation:isolate; container-type:inline-size; }
 .product-stage img { width:100%; height:auto; display:block; animation:arrive .8s cubic-bezier(.18,.84,.32,1) both; transition:transform .65s cubic-bezier(.18,.84,.32,1); }
 @keyframes arrive { from { opacity:0; translate:0 1.1rem; } to { opacity:1; translate:0 0; } }
-.price-pin { position:absolute; left:1%; top:2%; font-size:clamp(.75rem,1.05vw,.9rem); }
+.price-pin { position:absolute; left:7%; top:6%; font-size:.86rem; font-size:clamp(.72rem,2.42cqw,.94rem); }
 .price-pin::before,.price-pin::after { content:""; position:absolute; left:85%; top:90%; }
 .price-pin::before { width:5.15em; height:1px; background:#343436; transform:rotate(39deg); transform-origin:left; }
 .price-pin::after { margin:calc(3.24em - 6px) 0 0 calc(4em - 6px); width:12px; height:12px; border:3px solid white; border-radius:50%; background:#222; box-shadow:0 0 0 5px #ffffff69,0 2px 5px #0002; }
