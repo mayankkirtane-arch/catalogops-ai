@@ -1,5 +1,6 @@
 "use client";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { Icon } from "../ui/brand";
 import styles from "./site-tools.module.css";
 
 type Source={id:string;title:string;href:string};
@@ -67,11 +68,11 @@ export function SiteTools() {
         <button disabled={busy||!question.trim()} type="submit">Ask</button>
       </form>
     </aside>}
-    <button className={styles.launch} type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?"Close help":"Ask CatalogOps"}</button>
+    <button className={styles.launch} type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Icon name={open?"close":"chat"} size={19}/><span>{open?"Close help":"Ask CatalogOps"}</span></button>
     {cookie!=="saved"&&<section className={styles.notice} aria-label="Cookie preferences">
       <strong>{cookie==="settings"?"Cookie settings":"Cookies and site data"}</strong>
-      <p>Essential cookies support sign-in and remember this notice. Browser-only projects may use local storage. No optional tracking cookies are enabled by this feature.</p>
-      <div><a href="/cookies">Read cookie information</a><button type="button" onClick={acceptEssential}>Continue with essential cookies</button>
+      <p>We use essential cookies for sign-in and to remember this notice. Browser projects use local storage.</p>
+      <div><a href="/cookies">Cookie details</a><button type="button" onClick={acceptEssential}>Essential cookies only</button>
         {cookie==="settings"&&<button type="button" onClick={()=>updatePreferences(false)}>Close settings</button>}</div>
     </section>}
   </div>;
