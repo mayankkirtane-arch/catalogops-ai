@@ -51,8 +51,8 @@ export function findHelpTopics(question:string,previous?:string):HelpTopic[] {
     const keywords=new Set(words(topic.keywords.join(" ")));
     let score=0;
     for(const term of terms) {
-      if(title.has(term))score+=4;
-      if(keywords.has(term))score+=2;
+      if(title.has(term))score+=2;
+      if(keywords.has(term))score+=3;
     }
     if(topic.keywords.some(k=>k.includes(" ") && question.toLowerCase().includes(k)))score+=4;
     return {topic,score};
