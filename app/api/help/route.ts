@@ -1,6 +1,7 @@
 import { createClient } from "@libsql/client";
 import { cloudConfig } from "../../workspace/config";
-import { findHelpTopics, publicSources } from "../../help/knowledge";
+import { publicSources } from "../../help/knowledge";
+import { resolveHelp } from "../../help/context";
 import { reserveHelpRequest } from "../../help/quota";
 
 export const runtime="nodejs";
@@ -20,7 +21,8 @@ async function readQuestion(request:Request) {
     }
     const value=JSON.parse(text+decoder.decode());
     if(typeof value.question!=="string"||!value.question.trim()||value.question.length>500)return null;
-    return {question:value.question.trim(),previous:typeof value.previous==="string"&&value.previous.length<=80?value.previous:undefined};
+    return {question:value.question.trim(),previous:typeof value.previous==="string"&&value.previous.length<=80?value.previous:undefined,
+      step:Number.isSafeInteger(value.step)&&value.step>=-1&&value.step<=20?value.step:-1};
   } catch {return null;}
   finally {await reader.cancel().catch(()=>{});reader.releaseLock();}
 }
@@ -32,9 +34,11 @@ export async function POST(request:Request) {
     return Response.json({error:"Invalid request."},{status:400,headers});
   const input=await readQuestion(request);
   if(!input)return Response.json({error:"Enter a question of up to 500 characters."},{status:400,headers});
-  const topics=findHelpTopics(input.question,input.previous);
+  const resolved=resolveHelp(input.question,input.previous,input.step);
+  const {topics,context}=resolved;
   if(!topics.length)return Response.json({answer:"I couldn’t find a matching guide. Try asking about CSV checks, integrations, pricing or workspace setup.",sources:[],mode:"guide"},{headers});
-  const fallback={answer:topics[0].answer,sources:publicSources([topics[0]]),mode:"guide"};
+  const fallback={answer:resolved.answer,sources:publicSources([topics[0]]),context,mode:"guide"};
+  if(resolved.guided)return Response.json(fallback,{headers});
   const apiKey=process.env.OPENAI_API_KEY?.trim();
   const config=cloudConfig();
   if(process.env.CHAT_AI_ENABLED!=="true"||!apiKey||!config)return Response.json(fallback,{headers});
@@ -61,7 +65,7 @@ export async function POST(request:Request) {
     if(typeof parsed.answer!=="string"||!parsed.answer.trim()||parsed.answer.length>2000||!Array.isArray(parsed.sourceIds))return Response.json(fallback,{headers});
     const cited=topics.filter(t=>(parsed.sourceIds as unknown[]).includes(t.id));
     if(!cited.length)return Response.json(fallback,{headers});
-    return Response.json({answer:parsed.answer,sources:publicSources(cited),mode:"ai"},{headers});
+    return Response.json({answer:parsed.answer,sources:publicSources(cited),context,mode:"ai"},{headers});
   } catch {
     return Response.json(fallback,{headers});
   } finally {db.close();}
