@@ -37,17 +37,17 @@ export function SiteTools() {
     event.preventDefault();
     const text=question.trim();
     if(!text||busy)return;
-    setMessages(m=>[...m,{role:"user",text}].slice(-20));setQuestion("");setBusy(true);
+    setMessages(m=>[...m,{role:"user" as const,text}].slice(-20));setQuestion("");setBusy(true);
     try {
       const response=await fetch("/api/help",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({question:text,previous})});
       if(!response.ok)throw Error("Unavailable");
       const result=await response.json() as {answer:string;sources:Source[]};
       if(typeof result.answer!=="string"||!Array.isArray(result.sources))throw Error("Invalid response");
-      setMessages(m=>[...m,{role:"assistant",text:result.answer,sources:result.sources}].slice(-20));
+      setMessages(m=>[...m,{role:"assistant" as const,text:result.answer,sources:result.sources}].slice(-20));
       setPrevious(result.sources[0]?.id);
     } catch {
-      setMessages(m=>[...m,{role:"assistant",text:"Help is temporarily unavailable. Visit the guides at /guides."}].slice(-20));
+      setMessages(m=>[...m,{role:"assistant" as const,text:"Help is temporarily unavailable. Visit the guides at /guides."}].slice(-20));
     } finally {setBusy(false);}
   }
   return <div className={styles.dock}>
