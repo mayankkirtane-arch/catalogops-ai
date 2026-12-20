@@ -83,11 +83,24 @@ export function verifyShopifyCallback(query:URLSearchParams,secret:string,expect
   return timingSafeEqual(Buffer.from(signature,"hex"),createHmac("sha256",secret).update(message).digest());
 }
 
-export class ProviderRequestError extends Error {readonly status:number;constructor(status:number){super(`Provider request failed (${status}).`);this.status=status;}}
+export class ProviderRequestError extends Error {readonly status:number;readonly reason:string;constructor(status:number,reason=""){super(`Provider request failed (${status}).`);this.status=status;this.reason=reason;}}
 type Fetcher=typeof fetch;
 export async function json(url:string,init:RequestInit={},fetcher:Fetcher=fetch){
   const response=await fetcher(url,{...init,redirect:"error",signal:AbortSignal.timeout(15000),cache:"no-store"});
-  if(!response.ok)throw new ProviderRequestError(response.status);
+  if(!response.ok){
+    let reason="";
+    if(url.startsWith("https://merchantapi.googleapis.com/")){
+      try{
+        const reader=response.body?.getReader();let size=0;const chunks:Uint8Array[]=[];
+        if(reader){try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>16384){await reader.cancel();break;}chunks.push(value);}}finally{reader.releaseLock();}}
+        if(size<=16384){const payload=JSON.parse(Buffer.concat(chunks).toString("utf8"));const e=asObject(payload.error);
+          const candidates=[...array(e.details).map(d=>str(asObject(d).reason)),str(e.status)];
+          reason=candidates.find(v=>["ALREADY_REGISTERED","PERMISSION_DENIED","UNAUTHENTICATED","INVALID_ARGUMENT","FAILED_PRECONDITION","NOT_FOUND","RESOURCE_EXHAUSTED","ALREADY_EXISTS"].includes(v))??"";
+        }
+      }catch{/* Do not expose raw provider responses. */}
+    }
+    throw new ProviderRequestError(response.status,reason);
+  }
   const reader=response.body?.getReader();if(!reader)throw new Error("Empty provider response.");
   const chunks:Uint8Array[]=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8*1024*1024){await reader.cancel();throw new Error("Provider response too large.");}chunks.push(value);}}finally{reader.releaseLock();}
