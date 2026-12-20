@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { publicOrigin } from "./site";
 import "./globals.css";
+import { ScrollReveal } from "./ui/scroll-reveal";
 import { SiteTools, CookieSettingsButton } from "./help/site-tools";
 import { Geist } from "next/font/google";
 import { Wordmark } from "./ui/brand";
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <div className="site-bar"><Wordmark /><SiteNavigation /></div>
         </header>
         <div id="content" tabIndex={-1}>{children}</div>
+        <ScrollReveal />
         <SiteTools />
         <footer className="site-footer">
           <div className="footer-brand"><Wordmark/><p>Catalog auditing, corrections and revision verification for commerce teams.</p></div>
