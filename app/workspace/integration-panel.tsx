@@ -10,8 +10,10 @@ const providers=[{id:"merchant",name:"Google Merchant Center",label:"Merchant Ce
 type Setup=ReturnType<typeof providerSetup>;
 const errors=new Map([
   ["inventory-scope","Shopify did not grant inventory write access. Check the app scopes and reconnect."],
+  ["registration-denied","Google rejected registration. Check admin access, verified production website and whether this Cloud project is already linked."],
+  ["registration","Developer registration failed. Check the Merchant account."],
   ["cancelled","Authorization was cancelled. Start again when you’re ready."],
-  ["account","The provider denied product access. Check the account ID, app permissions and the account you signed in with."],
+  ["account","The provider denied product access. Check account permissions and Cloud project registration. Select developer registration if the project is not registered."],
   ["limited","The provider is limiting requests. Wait a few minutes and reconnect."],
   ["first-sync","The first catalog read failed. Check provider availability and try connecting again."],
   ["connection","The account could not be saved. Refresh and check existing connections and plan limits."],
@@ -51,6 +53,9 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
       {!setup[p.id].ready&&(owner?<SetupHelp id={p.id} setup={setup[p.id]} local={local}/>:<p>This integration is awaiting configuration by the platform operator.</p>)}
       {!c&&owner&&!canConnect&&<p>Connection limit reached or unavailable on your plan.</p>}
       {!c&&owner&&canConnect&&setup[p.id].ready&&<WorkspaceForm action={connectProvider} label={`Authorize ${p.name}`}><input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/><input type="hidden" name="provider" value={p.id}/><label>{p.label}<input name="target" required maxLength={100} placeholder={p.placeholder}/></label>
+          {p.id==="merchant"&&<><label><input type="checkbox" name="registerProject" value="yes"/> Register this Cloud project with this Merchant account</label>
+          <label>Developer contact email<input type="email" name="developerEmail" placeholder="developer@example.com"/></label>
+          <small>Registration links this Cloud project to one production Merchant account. Use an admin account with a verified website.</small></>}
       </WorkspaceForm>}
       {!c&&!owner&&<p>An agency owner can authorize this provider.</p>}
       {c&&<><p><strong>{c.target}</strong> · {c.lastSync?"Sync completed":"Authorized, first sync pending"}</p>{c.lastError&&<p role="alert">{c.lastError}</p>}

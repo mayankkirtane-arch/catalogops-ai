@@ -211,7 +211,8 @@ export async function connectProvider(_state:Result,form:FormData):Promise<Resul
     return failure(provider==="merchant"?"Enter the numeric Merchant Center account ID.":"Enter the store domain, for example demo.myshopify.com, without https:// or a path.");
   }
   const session=await signedInWorkspace();
-  const url=await session?.integrations.begin(agency,client,provider,target,form.get("requestWrite")==="yes",form.get("requestInventory")==="yes").catch(()=>null);
+  if(provider==="merchant" && form.get("registerProject")==="yes" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(read(form,"developerEmail")))return failure("Enter a valid developer contact email.");
+  const url=await session?.integrations.begin(agency,client,provider,target,form.get("requestWrite")==="yes",form.get("requestInventory")==="yes",provider==="merchant" && form.get("registerProject")==="yes"?read(form,"developerEmail"):"").catch(()=>null);
   if(!url)return failure("Check the provider setup, owner access and existing connections. An unfinished authorization expires after 10 minutes.");
   redirect(url);
 }
