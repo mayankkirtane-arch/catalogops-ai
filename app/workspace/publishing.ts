@@ -51,10 +51,14 @@ export function publishing(db:Client, uid:string, baseURL:string) {
     const entries=history.slice(0,10).map(h=>({...h,
       active:rows.some(c=>c.id===h.connection_id && destination(c.provider,c.target)===h.source) &&
         history.find(e=>e.provider===h.provider)?.id===h.id}));
-    return {proposals,entries};
+    const policyRows=await db.execute({sql:`select p.connection_id,p.target from co_publish_automation p
+      join co_provider_connections c on c.id=p.connection_id and c.agency_id=p.agency_id and c.client_id=p.client_id
+      where p.agency_id=? and p.client_id=? and p.target=c.target and p.provider=c.provider and ${access}`,
+      args:[agency,client,uid]});
+    return {proposals,entries,policies:policyRows.rows.map(r=>({connection:String(r.connection_id),target:String(r.target)}))};
   }
 
-  async function run(agency:string,client:string,connection:string,intent:Intent,proof:string,fetcher:typeof fetch=fetch) {
+  async function run(agency:string,client:string,connection:string,intent:Intent,proof:string,fetcher:typeof fetch=fetch,automated=false) {
     const data=await load(agency,client);
     const c=data?.rows.find(row=>row.id===connection);
     if (!c || !data) return "blocked";
@@ -80,12 +84,14 @@ export function publishing(db:Client, uid:string, baseURL:string) {
     const creds=decryptCredentials(c.credentials,config.key,JSON.stringify([agency,client,c.provider,c.target]));
     if (creds.expires<Date.now()+90000) return "refresh";
     const api=titleAPI({provider:c.provider,target:c.target,access:creds.access},change,fetcher);
+    const consent=automated ? `exists(select 1 from co_publish_automation p where p.connection_id=c.id
+      and p.agency_id=c.agency_id and p.client_id=c.client_id and p.provider=c.provider and p.target=c.target and p.actor=?)` : "1=1";
     const until=Date.now()+90000;
     // Reserve the provider without firing the sync-completion trigger or rotating credentials.
     const lock=await db.execute({sql:`update co_provider_connections as c set lease_until=?
       where id=? and agency_id=? and client_id=? and lease_until<=? and lease_token is null
-      and last_sync=? and credentials=? and ${access}`,
-      args:[until,c.id,agency,client,Date.now(),c.last_sync,c.credentials,uid]});
+      and last_sync=? and credentials=? and ${access} and ${consent}`,
+      args:[until,c.id,agency,client,Date.now(),c.last_sync,c.credentials,uid,...(automated?[uid]:[])]});
     if (!lock.rowsAffected) return "blocked";
     let recorded=intent==="verify";
     try {
@@ -104,7 +110,7 @@ export function publishing(db:Client, uid:string, baseURL:string) {
            before_title,after_title,created_at,rollback_of,change_field,currency)
           select ?,c.agency_id,c.client_id,c.id,c.provider,c.target,?,?,?,?,?,?,?,?,?,?,?
           from co_provider_connections c where c.id=? and c.agency_id=? and c.client_id=?
-          and c.lease_until=? and c.lease_until>? and ${access}
+          and c.lease_until=? and c.lease_until>? and ${access} and ${consent}
           and (case when ?='publish' then
             c.last_error is null and exists(select 1 from co_catalog_versions v join co_catalog_reviews r on r.version_id=v.id
               where v.agency_id=c.agency_id and v.client_id=c.client_id and v.revision=? and r.status='approved'
@@ -113,7 +119,7 @@ export function publishing(db:Client, uid:string, baseURL:string) {
             and provider=c.provider order by created_at desc,rowid desc limit 1) end)
           on conflict do nothing`,
           args:[id,change.source,change.item,live.productId,revision,uid,change.before,change.after,now,previous?.id??null,change.field??"title",change.currency??"",
-            c.id,agency,client,until,now+30000,uid,intent,revision,previous?.id??null]});
+            c.id,agency,client,until,now+30000,uid,...(automated?[uid]:[]),intent,revision,previous?.id??null]});
         if (!saved.rowsAffected) return "blocked";
         recorded=true;
         await api.write(live.productId,change.after);
@@ -129,7 +135,27 @@ export function publishing(db:Client, uid:string, baseURL:string) {
       await db.execute({sql:"update co_provider_connections set lease_until=0 where id=? and lease_until=? and lease_token is null",args:[c.id,until]});
     }
   }
-  return {view,run};
+  async function setAutomation(agency:string,client:string,connection:string,on:boolean) {
+    if (!enabled()) return false;
+    if (!on) {
+      const result=await db.execute({sql:`delete from co_publish_automation where agency_id=? and client_id=?
+        and connection_id=? and exists(select 1 from co_members m where m.agency_id=co_publish_automation.agency_id
+        and m.user_id=? and m.role='owner')`,args:[agency,client,connection,uid]});
+      return result.rowsAffected>0;
+    }
+    const data=await load(agency,client);
+    const c=data?.rows.find(row=>row.id===connection);
+    if (!c || !proposal(c,data!.history)) return false;
+    const result=await db.execute({sql:`insert into co_publish_automation
+      (connection_id,agency_id,client_id,provider,target,actor,enabled_at)
+      select c.id,c.agency_id,c.client_id,c.provider,c.target,?,? from co_provider_connections c
+      where c.id=? and c.agency_id=? and c.client_id=? and c.target=? and ${access}
+      on conflict(connection_id) do update set actor=excluded.actor,enabled_at=excluded.enabled_at,
+      provider=excluded.provider,target=excluded.target,last_revision=null,attempts=0,last_attempt=null`,
+      args:[uid,Date.now(),connection,agency,client,c.target,uid]});
+    return result.rowsAffected>0;
+  }
+  return {view,run,setAutomation};
 }
 
 // Only re-read an uncertain result. A worker must never resend the mutation.
