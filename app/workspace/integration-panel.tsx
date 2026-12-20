@@ -36,6 +36,7 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
   const local=process.env.NODE_ENV==="development";
   return <section className="workspace-card" id="integrations"><h2>Store integrations</h2>
     <p>Authorize a store to fetch its products and check for issues. Review the snapshot before importing it into your draft. Imports leave the live store unchanged.</p>
+    {(process.env.VERCEL_ENV === "preview" || process.env.NODE_ENV === "development") && <p><Link href={`/workspace/merchant-sandbox?agency=${encodeURIComponent(agency)}&client=${encodeURIComponent(client)}`}>Open Merchant simulator</Link> · Synthetic preview only</p>}
     {status==="connected"&&connections.some(c=>c.lastSync)&&<p role="status">Account connected and first sync completed.</p>}
     {status&&errors.has(status)&&<p role="alert">{errors.get(status)}</p>}
     <article className="monitor-card"><h3>Shopify CSV</h3><p>Import Shopify exports in the catalog. Direct Shopify connections are disabled.</p>
