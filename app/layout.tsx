@@ -31,6 +31,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Link href="/">CatalogOps AI</Link>
           <Link href="/sample-report">Sample report</Link>
           <Link href="/agencies">Agency checker</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <Link href="/support">Support</Link>
         </footer>
       </body>
     </html>
