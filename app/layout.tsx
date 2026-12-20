@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { publicOrigin } from "./site";
 import "./globals.css";
+import { SiteTools, CookieSettingsButton } from "./help/site-tools";
 
 export const metadata: Metadata = {
   title: "CatalogOps AI",
@@ -27,10 +28,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </nav>
         </header>
         <div id="content">{children}</div>
+        <SiteTools />
         <footer className="site-footer">
           <Link href="/">CatalogOps AI</Link>
           <Link href="/sample-report">Sample report</Link>
           <Link href="/agencies">Agency checker</Link>
+          <Link href="/cookies">Cookies</Link>
+          <CookieSettingsButton />
         </footer>
       </body>
     </html>
