@@ -28,7 +28,7 @@ export default function Home() {
       <div className="hero">
         <div className="hero-copy">
           <p className="eyebrow">Shopify &amp; Google Shopping</p>
-          <h1>Find feed errors.<br/><span>Verify your fixes.</span></h1>
+          <h1>Find product feed errors.<br/><span>Verify your fixes.</span></h1>
           <p className="hero-description">Check your product CSV for errors, see which rows need attention, and compare the corrected feed with the original.</p>
           <div className="actions">
             <Link className="button-link" href="/feed-checker"><Icon name="upload"/>Check a CSV for free</Link>
