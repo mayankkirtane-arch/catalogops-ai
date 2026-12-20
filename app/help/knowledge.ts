@@ -1,3 +1,4 @@
+import { publicPages } from "../site-public-pages.ts";
 import { guides } from "../guides/content.ts";
 
 export type HelpTopic = {id:string;title:string;keywords:string[];answer:string;href:string};
@@ -32,6 +33,8 @@ export const helpTopics:HelpTopic[]=[
     answer:"The guides explain how to investigate invalid GTINs, price mismatches and missing feed attributes. Each guide includes an example and checks to perform before updating source data.",href:"/guides"},
   {id:"cookies",title:"Cookie preferences",keywords:["cookie","cookies","consent","privacy","tracking","analytics","preferences"],
     answer:"Sign-in uses essential session cookies. The site also remembers cookie notice preferences and browser-only projects on your device. Open Cookie settings in the footer to review the notice. This interface does not enable advertising or analytics cookies.",href:"/cookies"},
+  ...publicPages.map(page=>({id:"page-"+(page.path.slice(1)||"home"),title:page.title,
+    keywords:[...page.keywords],answer:page.description,href:page.path})),
   ...guides.map(g=>({id:"guide-"+g.slug,title:g.title,keywords:g.slug.split("-").concat(g.title.toLowerCase().split(/\W+/)),
     answer:[g.description,g.example,...g.steps,g.limit].join(" "),href:"/guides/"+g.slug})),
 ];
@@ -58,7 +61,12 @@ export function findHelpTopics(question:string,previous?:string):HelpTopic[] {
     const topic=helpTopics.find(t=>t.id===previous);
     return topic?[topic]:[];
   }
-  return ranked.filter(r=>r.score>0).slice(0,3).map(r=>r.topic);
+  const seen=new Set<string>();
+  return ranked.filter(({score,topic})=>{
+    if(score<=0||seen.has(topic.href))return false;
+    seen.add(topic.href);
+    return true;
+  }).slice(0,3).map(r=>r.topic);
 }
 export function publicSources(topics:HelpTopic[]) {
   return topics.map(({id,title,href})=>({id,title,href}));
