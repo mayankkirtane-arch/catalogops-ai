@@ -109,6 +109,14 @@ export async function exchangeCode(p:Provider,target:string,c:ProviderConfig,cod
   if(p==="merchant"){body.set("grant_type","authorization_code");body.set("redirect_uri",callback(p,c));body.set("code_verifier",verifier);}else body.set("expiring","1");
   return token(await json(p==="merchant"?"https://oauth2.googleapis.com/token":`https://${target}/admin/oauth/access_token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},body},fetcher),p);
 }
+export async function registerMerchantProject(account:string,access:string,email:string,fetcher:Fetcher=fetch){
+  account=validTarget("merchant",account);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new Error("Invalid developer email.");
+  return json(`https://merchantapi.googleapis.com/accounts/v1/accounts/${account}/developerRegistration:registerGcp`,{
+    method:"POST",headers:{Authorization:`Bearer ${access}`,"Content-Type":"application/json"},
+    body:JSON.stringify({developerEmail:email})
+  },fetcher);
+}
 export async function refreshCredentials(p:Provider,target:string,c:ProviderConfig,prior:Credentials,fetcher:Fetcher=fetch){
   const body=new URLSearchParams({client_id:c.id,client_secret:c.secret,grant_type:"refresh_token",refresh_token:prior.refresh});
   return token(await json(p==="merchant"?"https://oauth2.googleapis.com/token":`https://${validTarget(p,target)}/admin/oauth/access_token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},body},fetcher),p,prior);
