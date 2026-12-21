@@ -1,3 +1,4 @@
+import { merchantReason } from "./merchant-errors.ts";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { summarizeFindings } from "../audit.ts";
 import { importCatalog, suggestMapping, type Feed } from "../catalog.ts";
@@ -93,9 +94,8 @@ export async function json(url:string,init:RequestInit={},fetcher:Fetcher=fetch)
       try{
         const reader=response.body?.getReader();let size=0;const chunks:Uint8Array[]=[];
         if(reader){try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>16384){await reader.cancel();break;}chunks.push(value);}}finally{reader.releaseLock();}}
-        if(size<=16384){const payload=JSON.parse(Buffer.concat(chunks).toString("utf8"));const e=asObject(payload.error);
-          const candidates=[...array(e.details).map(d=>str(asObject(d).reason)),str(e.status)];
-          reason=candidates.find(v=>["ALREADY_REGISTERED","PERMISSION_DENIED","UNAUTHENTICATED","INVALID_ARGUMENT","FAILED_PRECONDITION","NOT_FOUND","RESOURCE_EXHAUSTED","ALREADY_EXISTS"].includes(v))??"";
+        if(size<=16384){const payload=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          reason=merchantReason(payload);
         }
       }catch{/* Do not expose raw provider responses. */}
     }
