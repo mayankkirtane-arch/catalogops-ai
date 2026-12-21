@@ -3,8 +3,13 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { publicOrigin } from "./site";
 import "./globals.css";
+import { ScrollReveal } from "./ui/scroll-reveal";
 import { SiteTools, CookieSettingsButton } from "./help/site-tools";
-import { SignupNavigation } from "./workspace/signup-navigation";
+import { Geist } from "next/font/google";
+import { Wordmark } from "./ui/brand";
+import { SiteNavigation } from "./workspace/signup-navigation";
+
+const geist = Geist({ subsets: ["latin"], display: "swap", variable: "--font-geist" });
 
 export const metadata: Metadata = {
   title: "CatalogOps AI",
@@ -14,28 +19,20 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={geist.variable}>
       <body>
         <a className="skip-link" href="#content">Skip to content</a>
         <header className="site-header">
-          <Link className="wordmark" href="/">CatalogOps AI</Link>
-          <nav aria-label="Main navigation">
-            <Link href="/feed-checker">Free checker</Link>
-            <Link href="/workspace">Agency workspace</Link>
-            <Link href="/compare">Verify revisions</Link>
-            <Link href="/guides">Guides</Link>
-            <Link href="/pricing">Pricing</Link>
-            <SignupNavigation />
-          </nav>
+          <div className="site-bar"><Wordmark /><SiteNavigation /></div>
         </header>
-        <div id="content">{children}</div>
+        <div id="content" tabIndex={-1}>{children}</div>
+        <ScrollReveal />
         <SiteTools />
         <footer className="site-footer">
-          <Link href="/">CatalogOps AI</Link>
-          <Link href="/sample-report">Sample report</Link>
-          <Link href="/agencies">Agency checker</Link>
-          <Link href="/cookies">Cookies</Link>
-          <CookieSettingsButton />
+          <div className="footer-brand"><Wordmark/><p>Catalog auditing, corrections and revision verification for commerce teams.</p></div>
+          <nav aria-label="Product tools"><strong>Product</strong><Link href="/feed-checker">Free checker</Link><Link href="/agencies">Agency checker</Link><Link href="/compare">Verify revisions</Link><Link href="/workspace">Agency workspace</Link></nav>
+          <nav aria-label="Resources"><strong>Resources</strong><Link href="/guides">Feed guides</Link><Link href="/sample-report">Sample report</Link><Link href="/pricing">Pricing</Link></nav>
+          <nav aria-label="Privacy"><strong>Privacy</strong><Link href="/cookies">Cookies</Link><CookieSettingsButton/></nav>
         </footer>
       </body>
     </html>

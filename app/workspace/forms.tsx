@@ -141,10 +141,10 @@ export function SignInForm({ mode = "signin", canEmail, canGoogle }: {
   return <>
     {canGoogle && !sentTo && <div className="auth-provider">
       <button type="button" className="outline-button" disabled={pending || googlePending}
-        onClick={() => void continueWithGoogle()}>{googlePending ? "Connecting to Google…" : "Continue with Google"}</button>
+        onClick={() => void continueWithGoogle()}><span className="google-monogram" aria-hidden="true">G</span>{googlePending ? "Connecting to Google…" : "Continue with Google"}</button>
       {googleError && <p role="alert">{googleError}</p>}
     </div>}
-    {canGoogle && !sentTo && <p className="muted">Or continue with email</p>}
+    {canGoogle && !sentTo && <p className="auth-divider">Or continue with email</p>}
     {emailForm}
   </>;
 }

@@ -1,5 +1,6 @@
+import { merchantReasons } from "./merchant-errors.ts";
 import type { Client } from "@libsql/client";
-import { inventoryConsentAllowed, verifyShopifyInventoryAccess, authorizationURL, decryptCredentials, encryptCredentials, exchangeCode, fetchProviderCatalog, newNonce, providerConfig, providerSetup, ProviderRequestError, refreshCredentials, stateHash, validTarget, verifyShopifyCallback, type Provider, type ProviderSummary } from "./provider-api.ts";
+import { registerMerchantProject, inventoryConsentAllowed, verifyShopifyInventoryAccess, authorizationURL, decryptCredentials, encryptCredentials, exchangeCode, fetchProviderCatalog, newNonce, providerConfig, providerSetup, ProviderRequestError, refreshCredentials, stateHash, validTarget, verifyShopifyCallback, type Provider, type ProviderSummary } from "./provider-api.ts";
 import { catalogBytes } from "./catalog-data.ts";
 
 type Pending={inventory_requested:number;state_hash:string;agency_id:string;client_id:string;user_id:string;provider:Provider;target:string;verifier:string};
@@ -41,16 +42,18 @@ export function integrationData(db:Client,userId:string,baseURL:string){
         return {hours:Number(row.hours),nextSync:Number(row.next_sync),failures:Number(row.failures),id:String(row.id),provider:String(row.provider) as Provider,target:String(row.target),lastSync,lastError,summary,busy,canImport};
       });
     },
-    async begin(agency:string,client:string,provider:Provider,input:string,write=false,inventory=false){
+    async begin(agency:string,client:string,provider:Provider,input:string,write=false,inventory=false,registrationEmail=""){
       const config=providerConfig(provider,baseURL);if(!config||!providerSetup(provider,baseURL).ready)return null;
       const target=validTarget(provider,input);
       if (inventory && (provider!=="shopify" || !inventoryConsentAllowed(target))) return null;
+      if(registrationEmail && (provider!=="merchant" || registrationEmail.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registrationEmail)))return null;
       const state=newNonce(),verifier=newNonce(),now=Date.now();
+      const storedVerifier=registrationEmail?JSON.stringify({verifier,registrationEmail}):verifier;
       const [,inserted]=await db.batch([
         {sql:"delete from co_provider_oauth where expires_at<=?",args:[now]},
         {sql:`insert into co_provider_oauth(state_hash,agency_id,client_id,user_id,provider,target,verifier,expires_at,inventory_requested)
           select ?,c.agency_id,c.id,?,?,?,?,?,? from co_clients c where c.agency_id=? and c.id=? and ${access("c","owner")}
-          and not exists(select 1 from co_provider_connections x where (x.provider=? and x.target=?) or (x.agency_id=c.agency_id and x.client_id=c.id and x.provider=?)) on conflict do nothing`,args:[stateHash(state),userId,provider,target,verifier,now+600000,Number(inventory),agency,client,userId,provider,target,provider]},
+          and not exists(select 1 from co_provider_connections x where (x.provider=? and x.target=?) or (x.agency_id=c.agency_id and x.client_id=c.id and x.provider=?)) on conflict do nothing`,args:[stateHash(state),userId,provider,target,storedVerifier,now+600000,Number(inventory),agency,client,userId,provider,target,provider]},
       ],"write");
       return inserted.rowsAffected?authorizationURL(provider,target,config,state,verifier,write,inventory):null;
     },
@@ -64,7 +67,12 @@ export function integrationData(db:Client,userId:string,baseURL:string){
         const config=providerConfig(provider,baseURL),code=query.get("code");
         if(query.get("error")==="access_denied")return {...destination,ok:false,reason:"cancelled"};
         if(!config||!code||code.length>4096||query.getAll("code").length!==1||query.has("error")||(provider==="shopify"&&!verifyShopifyCallback(query,config.secret,pending.target)))return {...destination,ok:false,reason:"authorization"};
-        const credentials=await exchangeCode(provider,pending.target,config,code,pending.verifier,fetcher);
+        const options: {verifier:string;registrationEmail?:string}=pending.verifier.startsWith("{")?JSON.parse(pending.verifier):{verifier:pending.verifier};
+          const credentials=await exchangeCode(provider,pending.target,config,code,options.verifier,fetcher);
+          if(provider==="merchant" && options.registrationEmail){
+            stage="registration";
+            await registerMerchantProject(pending.target,credentials.access,options.registrationEmail,fetcher);
+          }
         if (pending.inventory_requested && (provider!=="shopify" || !inventoryConsentAllowed(pending.target) ||
           !await verifyShopifyInventoryAccess(pending.target,credentials.access,fetcher))) {
           return {...destination,ok:false,reason:"inventory-scope"};
@@ -82,6 +90,10 @@ export function integrationData(db:Client,userId:string,baseURL:string){
       }catch(error){
         if(error instanceof ProviderRequestError){
           if(error.status===429)stage="limited";
+          else if(stage==="registration"){
+            const reason=Object.hasOwn(merchantReasons,error.reason)?error.reason:"";
+            stage=reason?"registration-"+reason:"registration-http-"+error.status;
+          }
           else if(stage==="first-sync"&&[401,403,404].includes(error.status))stage="account";
         }
         return {...destination,ok:false,reason:stage};

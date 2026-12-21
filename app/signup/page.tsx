@@ -1,3 +1,4 @@
+import { AuthBenefits } from "../ui/auth-benefits";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -18,17 +19,9 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const query = await searchParams;
   if (config && await signedInWorkspace()) redirect("/workspace");
   return <main className="signup-page">
-    <div className="signup-benefits">
-      <h1>Create your agency account</h1>
-      <p>Give your team one place to review client feeds, track fixes, and share audit reports.</p>
-      <ul>
-        <li><strong>Audit client feeds</strong><span>Find the affected CSV rows and see what to fix.</span></li>
-        <li><strong>Verify revisions</strong><span>See which findings cleared after a feed update.</span></li>
-        <li><strong>Work together</strong><span>Create an agency or join a team using its invitation code.</span></li>
-      </ul>
-    </div>
+    <AuthBenefits mode="signup" />
     <section className="signup-card" aria-labelledby="signup-heading">
-      <h2 id="signup-heading">Get started</h2>
+      <h2 id="signup-heading">Get started</h2><p className="auth-subtitle">Create an account with your work email.</p>
       {query.google === "error" && <p role="alert">Google sign-in wasn’t completed. Try again.</p>}
       {config ? <SignInForm mode="signup" canEmail={Boolean(config.mail)} canGoogle={Boolean(config.google)} /> : <>
         <p>Team signup is currently unavailable on this installation.</p>

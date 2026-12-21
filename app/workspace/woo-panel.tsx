@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { WorkspaceForm } from "./forms";
 import { authorizeWoo,syncWoo,disconnectWoo,importWoo } from "./woo-actions";
 import type { wooData } from "./woo-data";
@@ -9,6 +10,7 @@ export function WooPanel({agency,client,connection,owner,canWrite,canConnect,rev
   return <article className="monitor-card">
     <div className="provider-heading"><h3>WooCommerce</h3><span className="outcome">{connection?"Connected":configured?"Ready to connect":"Setup required"}</span></div>
     <p>Connect your store and approve read-only access in WooCommerce. CatalogOps imports products and variations for review.</p>
+    {(process.env.VERCEL_ENV==="preview" || process.env.NODE_ENV==="development")&&<p><Link href={`/workspace/woo-sandbox?agency=${encodeURIComponent(agency)}&client=${encodeURIComponent(client)}`}>Open WooCommerce demo</Link> · Synthetic preview only</p>}
     {!connection&&owner&&configured&&canConnect&&<WorkspaceForm action={authorizeWoo} label="Connect WooCommerce">
       <input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/>
       <label>Store HTTPS address<input name="origin" type="url" required placeholder="https://store.example.com" maxLength={253}/></label>

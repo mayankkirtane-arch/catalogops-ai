@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "../ui/brand";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { encodeCsv } from "../audit";
@@ -111,15 +112,15 @@ export default function ComparisonWorkspace({ cloudEnabled }: { cloudEnabled: bo
   const limit = 30;
   const pages = Math.ceil(matches.length / limit);
   return <>
-    <section className="workspace-card">
+    <section className="workspace-card comparison-upload">
       <div className="audit-heading"><h2>Choose two versions of the same feed</h2>
         <button type="button" className="outline-button" disabled={busy} onClick={chooseSamples}>Try sample comparison</button></div>
       <div className="compare-files">
         {(["baseline", "revision"] as const).map((side) => <div className="compare-file" key={side}>
-          <label htmlFor={`compare-${side}`}>{side === "baseline" ? "Baseline CSV" : "Revised CSV"}</label>
+          <span className="upload-symbol"><Icon name="report" size={24}/></span><label htmlFor={`compare-${side}`}>{side === "baseline" ? "Baseline CSV" : "Revised CSV"}</label>
           <p>{side === "baseline" ? "The feed before your changes." : "The new export you want to review."}</p>
           <input id={`compare-${side}`} type="file" accept=".csv,text/csv" disabled={busy} onChange={(event) => choose(side, event)} />
-          <span className="filename">{files[side]?.name ?? "No file selected"}</span>
+          <span className="selected-file" data-selected={Boolean(files[side])}>{files[side]?.name ?? "No file selected"}</span>
         </div>)}
       </div>
       <div className="actions compare-actions"><button type="button" disabled={!files.baseline || !files.revision || busy}
@@ -127,7 +128,7 @@ export default function ComparisonWorkspace({ cloudEnabled }: { cloudEnabled: bo
       {busy && <p role="status">Running validation and matching offers.</p>}
       {error && <p role="alert">{error}</p>}
     </section>
-    {result && <section className="workspace-card">
+    {result && <section className="workspace-card tool-results">
       <div className="audit-heading"><div><h2>Revision review</h2><p>{result.matched.toLocaleString()} offers matched across both files.</p></div>
         <button type="button" onClick={() => downloadCsv("catalogops-revision-review.csv", reviewCsv(result))}>Export review CSV</button></div>
       <p className={`review-notice ${result.revisedErrors || result.counts.unmatched || result.counts.removed ? "review-attention" : ""}`} role="status">

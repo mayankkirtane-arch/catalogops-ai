@@ -1,3 +1,4 @@
+import { merchantReasons as registrationHelp } from "./merchant-errors";
 import { WorkspaceForm } from "./forms";
 import { connectProvider,disconnectProvider,syncProvider,scheduleSync } from "./actions";
 import type { integrationData } from "./provider-data";
@@ -10,8 +11,10 @@ const providers=[{id:"merchant",name:"Google Merchant Center",label:"Merchant Ce
 type Setup=ReturnType<typeof providerSetup>;
 const errors=new Map([
   ["inventory-scope","Shopify did not grant inventory write access. Check the app scopes and reconnect."],
+  ["registration-denied","Google rejected registration. Check admin access, verified production website and whether this Cloud project is already linked."],
+  ["registration","Developer registration failed. Check the Merchant account."],
   ["cancelled","Authorization was cancelled. Start again when you’re ready."],
-  ["account","The provider denied product access. Check the account ID, app permissions and the account you signed in with."],
+  ["account","The provider denied product access. Check account permissions and Cloud project registration. Select developer registration if the project is not registered."],
   ["limited","The provider is limiting requests. Wait a few minutes and reconnect."],
   ["first-sync","The first catalog read failed. Check provider availability and try connecting again."],
   ["connection","The account could not be saved. Refresh and check existing connections and plan limits."],
@@ -36,7 +39,10 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
   const local=process.env.NODE_ENV==="development";
   return <section className="workspace-card" id="integrations"><h2>Store integrations</h2>
     <p>Authorize a store to fetch its products and check for issues. Review the snapshot before importing it into your draft. Imports leave the live store unchanged.</p>
+    {(process.env.VERCEL_ENV === "preview" || process.env.NODE_ENV === "development") && <p><Link href={`/workspace/merchant-sandbox?agency=${encodeURIComponent(agency)}&client=${encodeURIComponent(client)}`}>Open Merchant simulator</Link> · Synthetic preview only</p>}
     {status==="connected"&&connections.some(c=>c.lastSync)&&<p role="status">Account connected and first sync completed.</p>}
+    {status?.startsWith("registration-http-")&&<p role="alert">Google registration failed (HTTP {status.slice("registration-http-".length)}). Check Google Cloud API and Merchant Center permissions.</p>}
+    {status?.startsWith("registration-")&&registrationHelp[status.slice("registration-".length)]&&<p role="alert">{registrationHelp[status.slice("registration-".length)]}</p>}
     {status&&errors.has(status)&&<p role="alert">{errors.get(status)}</p>}
     <article className="monitor-card"><h3>Shopify CSV</h3><p>Import Shopify exports in the catalog. Direct Shopify connections are disabled.</p>
       <Link href={`/workspace/catalog?agency=${agency}&client=${client}#import`}>Open CSV import</Link>
@@ -50,6 +56,9 @@ export function IntegrationPanel({agency,client,connections,setup,owner,canWrite
       {!setup[p.id].ready&&(owner?<SetupHelp id={p.id} setup={setup[p.id]} local={local}/>:<p>This integration is awaiting configuration by the platform operator.</p>)}
       {!c&&owner&&!canConnect&&<p>Connection limit reached or unavailable on your plan.</p>}
       {!c&&owner&&canConnect&&setup[p.id].ready&&<WorkspaceForm action={connectProvider} label={`Authorize ${p.name}`}><input type="hidden" name="agency" value={agency}/><input type="hidden" name="client" value={client}/><input type="hidden" name="provider" value={p.id}/><label>{p.label}<input name="target" required maxLength={100} placeholder={p.placeholder}/></label>
+          {p.id==="merchant"&&<><label><input type="checkbox" name="registerProject" value="yes"/> Register this Cloud project with this Merchant account</label>
+          <label>Developer contact email<input type="email" name="developerEmail" placeholder="developer@example.com"/></label>
+          <small>Registration links this Cloud project to one production Merchant account. Use an admin account with a verified website.</small></>}
       </WorkspaceForm>}
       {!c&&!owner&&<p>An agency owner can authorize this provider.</p>}
       {c&&<><p><strong>{c.target}</strong> · {c.lastSync?"Sync completed":"Authorized, first sync pending"}</p>{c.lastError&&<p role="alert">{c.lastError}</p>}

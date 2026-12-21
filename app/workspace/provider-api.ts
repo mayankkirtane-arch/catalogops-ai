@@ -1,3 +1,4 @@
+import { merchantReason } from "./merchant-errors.ts";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { summarizeFindings } from "../audit.ts";
 import { importCatalog, suggestMapping, type Feed } from "../catalog.ts";
@@ -83,11 +84,23 @@ export function verifyShopifyCallback(query:URLSearchParams,secret:string,expect
   return timingSafeEqual(Buffer.from(signature,"hex"),createHmac("sha256",secret).update(message).digest());
 }
 
-export class ProviderRequestError extends Error {readonly status:number;constructor(status:number){super(`Provider request failed (${status}).`);this.status=status;}}
+export class ProviderRequestError extends Error {readonly status:number;readonly reason:string;constructor(status:number,reason=""){super(`Provider request failed (${status}).`);this.status=status;this.reason=reason;}}
 type Fetcher=typeof fetch;
 export async function json(url:string,init:RequestInit={},fetcher:Fetcher=fetch){
   const response=await fetcher(url,{...init,redirect:"error",signal:AbortSignal.timeout(15000),cache:"no-store"});
-  if(!response.ok)throw new ProviderRequestError(response.status);
+  if(!response.ok){
+    let reason="";
+    if(url.startsWith("https://merchantapi.googleapis.com/")){
+      try{
+        const reader=response.body?.getReader();let size=0;const chunks:Uint8Array[]=[];
+        if(reader){try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>16384){await reader.cancel();break;}chunks.push(value);}}finally{reader.releaseLock();}}
+        if(size<=16384){const payload=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          reason=merchantReason(payload);
+        }
+      }catch{/* Do not expose raw provider responses. */}
+    }
+    throw new ProviderRequestError(response.status,reason);
+  }
   const reader=response.body?.getReader();if(!reader)throw new Error("Empty provider response.");
   const chunks:Uint8Array[]=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8*1024*1024){await reader.cancel();throw new Error("Provider response too large.");}chunks.push(value);}}finally{reader.releaseLock();}
@@ -108,6 +121,14 @@ export async function exchangeCode(p:Provider,target:string,c:ProviderConfig,cod
   const body=new URLSearchParams({client_id:c.id,client_secret:c.secret,code});
   if(p==="merchant"){body.set("grant_type","authorization_code");body.set("redirect_uri",callback(p,c));body.set("code_verifier",verifier);}else body.set("expiring","1");
   return token(await json(p==="merchant"?"https://oauth2.googleapis.com/token":`https://${target}/admin/oauth/access_token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},body},fetcher),p);
+}
+export async function registerMerchantProject(account:string,access:string,email:string,fetcher:Fetcher=fetch){
+  account=validTarget("merchant",account);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new Error("Invalid developer email.");
+  return json(`https://merchantapi.googleapis.com/accounts/v1/accounts/${account}/developerRegistration:registerGcp`,{
+    method:"POST",headers:{Authorization:`Bearer ${access}`,"Content-Type":"application/json"},
+    body:JSON.stringify({developerEmail:email})
+  },fetcher);
 }
 export async function refreshCredentials(p:Provider,target:string,c:ProviderConfig,prior:Credentials,fetcher:Fetcher=fetch){
   const body=new URLSearchParams({client_id:c.id,client_secret:c.secret,grant_type:"refresh_token",refresh_token:prior.refresh});

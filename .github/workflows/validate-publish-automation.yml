@@ -1,0 +1,20 @@
+name: Validate publishing automation
+on:
+  push:
+    branches: [feat/approved-publish-automation]
+    paths: [.github/workflows/validate-publish-automation.yml, app/**, turso/**, scripts/**, tests/**]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck

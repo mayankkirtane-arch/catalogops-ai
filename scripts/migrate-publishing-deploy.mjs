@@ -25,6 +25,7 @@ export async function migratePublishing(db) {
   await db.executeMultiple(await readFile(new URL("../turso/021_woocommerce.sql",import.meta.url),"utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/022_woo_authorization.sql",import.meta.url),"utf8"));
   await db.executeMultiple(await readFile(new URL("../turso/025_help_quota.sql",import.meta.url),"utf8"));
+  await db.executeMultiple(await readFile(new URL("../turso/026_publish_automation.sql",import.meta.url),"utf8"));
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && process.env.VERCEL_ENV==="production") {
@@ -35,3 +36,17 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && 
     console.log("Production publishing schema is ready.");
   } finally { db.close(); }
 }
+
+ // Initialize only the isolated design preview database. Never run against production.
+ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+   && process.env.VERCEL_ENV === "preview"
+   && process.env.VERCEL_GIT_COMMIT_REF === "feat/catalogops-design-system") {
+   const url = new URL(process.env.TURSO_DATABASE_URL || "about:blank");
+   if (url.protocol !== "libsql:" || url.hostname !== "catalogops-preview-aiwithnova.aws-ap-south-1.turso.io"
+     || !process.env.TURSO_AUTH_TOKEN) {
+     throw Error("Isolated design preview database credentials are required.");
+   }
+   const { spawnSync } = await import("node:child_process");
+   const result = spawnSync(process.execPath, ["scripts/migrate-turso.mjs"], { stdio: "inherit", env: process.env });
+   if (result.error || result.status !== 0) throw Error("Design preview schema initialization failed.");
+ }

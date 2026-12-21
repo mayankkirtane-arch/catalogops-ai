@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { Icon } from "./ui/brand";
 import {
   importCatalog, parseFeed, readCsvFile, sampleCsv, sampleName, suggestMapping,
   type Feed, type Field, type Mapping,
@@ -64,28 +65,38 @@ export default function FeedImport({ aiEnabled, agency = false, cloudEnabled = f
 
   return (
     <>
-      <p>Import a Shopify product export or Google Shopping CSV. Your file stays in this browser.</p>
-      <section aria-labelledby="upload-heading">
+      <div className="tool-process" aria-label="Audit workflow">
+        <span><Icon name="upload"/>Import feed</span><Icon name="arrow" size={15}/><span><Icon name="report"/>Review findings</span><Icon name="arrow" size={15}/><span><Icon name="compare"/>Correct &amp; verify</span>
+      </div>
+      <section className="feed-upload" aria-labelledby="upload-heading">
+        <div className="upload-main">
         <h2 id="upload-heading">Import a product feed</h2>
+        <p className="muted">Shopify product export or Google Shopping CSV.</p>
         {agency && <label>Client or store name (optional)
           <input value={client} maxLength={100} onChange={(event) => setClient(event.target.value)} />
         </label>}
-        <label htmlFor="feed-file">Choose a UTF-8 CSV (up to 5 MB and 20,000 data rows)</label>
+        <div className="file-picker"><span className="upload-symbol"><Icon name="upload" size={28}/></span>
+        <label htmlFor="feed-file">Choose a UTF-8 CSV</label>
+        <p>Up to 5 MB and 20,000 data rows</p>
         <input id="feed-file" type="file" accept=".csv,text/csv" onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
           if (!file) return;
           void load(file.name, () => readCsvFile(file), "upload");
         }} />
-        <div className="actions">
-          <button type="button" onClick={() => void load(sampleName, async () => sampleCsv)}>Try sample catalog</button>
-          <button type="button" onClick={() => void load(validationSampleName, async () => validationSampleCsv)}>Try sample with issues</button>
-          <button type="button" onClick={() => void load("sample-corrections.csv", async () => sampleCsv.replace("19.00 USD", "19.00usd").replaceAll("in_stock", "in-stock"))}>Try correction sample</button>
-          <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsv)}`} download={sampleName}>Download sample CSV</a>
-          <a href="/sample-report" target="_blank" rel="noopener">View printable sample report</a>
+        </div><p className="upload-privacy"><Icon name="lock" size={15}/> Your file stays in this browser.</p>
+        {loading && <p className="tool-feedback" role="status">Reading CSV…</p>}
+        {source && <p className="tool-feedback" role="status">Loaded <strong>{source.name}</strong></p>}
+        {error && <p className="tool-feedback" role="alert">{error}</p>}
         </div>
-        {loading && <p role="status">Reading CSV…</p>}
-        {error && <p role="alert">{error}</p>}
+        <div className="sample-picker"><h3>Explore with sample data</h3><p>Choose an example to see how the checker works.</p>
+        <div className="sample-actions">
+          <button type="button" onClick={() => void load(sampleName, async () => sampleCsv)}><Icon name="report"/> <span>Try sample catalog<small>Explore a basic feed</small></span><Icon name="arrow" size={15}/></button>
+          <button type="button" onClick={() => void load(validationSampleName, async () => validationSampleCsv)}><Icon name="alert"/> <span>Try sample with issues<small>Review row-level findings</small></span><Icon name="arrow" size={15}/></button>
+          <button type="button" onClick={() => void load("sample-corrections.csv", async () => sampleCsv.replace("19.00 USD", "19.00usd").replaceAll("in_stock", "in-stock"))}><Icon name="compare"/> <span>Try correction sample<small>See the correction workflow</small></span><Icon name="arrow" size={15}/></button>
+        </div><div className="sample-links"><a href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsv)}`} download={sampleName}>Download sample CSV</a>
+          <a href="/sample-report" target="_blank" rel="noopener">View printable sample report</a>
+        </div></div>
       </section>
       {source && catalog && (
         <>
