@@ -1,3 +1,4 @@
+import { merchantReasons as registrationHelp } from "./merchant-errors";
 import { WorkspaceForm } from "./forms";
 import { connectProvider,disconnectProvider,syncProvider,scheduleSync } from "./actions";
 import type { integrationData } from "./provider-data";
@@ -21,15 +22,6 @@ const errors=new Map([
   ["error","This connection request expired or could not be verified. Start again from the client workspace."],
 ]);
 
-const registrationHelp:Record<string,string>={
-  ALREADY_REGISTERED:"This Cloud project is already registered to a different Merchant account. Use its registered account or a separate Cloud project.",
-  PERMISSION_DENIED:"Google denied registration. Check Merchant admin access, verified production website and Merchant API enablement.",
-  UNAUTHENTICATED:"Google could not authenticate this request. Check the OAuth project and reconnect.",
-  INVALID_ARGUMENT:"Google rejected the registration details. Check the account ID and developer email.",
-  FAILED_PRECONDITION:"Google reports a missing prerequisite. Check website verification and account eligibility.",
-  NOT_FOUND:"Google could not find the Merchant account. Check the account ID and access.",
-  ALREADY_EXISTS:"Google reports an existing registration. Check which project and account are linked."
-};
 function SetupHelp({id,setup,local}:{id:Provider;setup:Setup;local:boolean}){
   return <details className="provider-help">
     <summary>Set up {id==="merchant"?"Google Merchant Center":"Shopify"}</summary>

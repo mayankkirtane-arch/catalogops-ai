@@ -1,3 +1,4 @@
+import { merchantReasons } from "./merchant-errors.ts";
 import type { Client } from "@libsql/client";
 import { registerMerchantProject, inventoryConsentAllowed, verifyShopifyInventoryAccess, authorizationURL, decryptCredentials, encryptCredentials, exchangeCode, fetchProviderCatalog, newNonce, providerConfig, providerSetup, ProviderRequestError, refreshCredentials, stateHash, validTarget, verifyShopifyCallback, type Provider, type ProviderSummary } from "./provider-api.ts";
 import { catalogBytes } from "./catalog-data.ts";
@@ -90,7 +91,7 @@ export function integrationData(db:Client,userId:string,baseURL:string){
         if(error instanceof ProviderRequestError){
           if(error.status===429)stage="limited";
           else if(stage==="registration"){
-            const reason=["ALREADY_REGISTERED","PERMISSION_DENIED","UNAUTHENTICATED","INVALID_ARGUMENT","FAILED_PRECONDITION","NOT_FOUND","ALREADY_EXISTS"].includes(error.reason)?error.reason:"";
+            const reason=Object.hasOwn(merchantReasons,error.reason)?error.reason:"";
             stage=reason?"registration-"+reason:"registration-http-"+error.status;
           }
           else if(stage==="first-sync"&&[401,403,404].includes(error.status))stage="account";
