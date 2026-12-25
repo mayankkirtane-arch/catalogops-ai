@@ -1,0 +1,8 @@
+.panel summary { cursor:pointer; font-weight:700; font-size:1.15rem; }
+.steps { padding-left:1.5rem; margin:1rem 0; }
+.steps li { padding:.6rem 0; border-bottom:1px solid #d5e1dc; }
+.steps li:last-child { border-bottom:0; }
+.steps p { margin:.3rem 0; }
+.done, .pending { display:inline-block; padding:.15rem .5rem; border-radius:1rem; font-size:.8rem; }
+.done { background:#dff6eb; color:#095d49; }
+.pending { background:#edf1f0; color:#40564e; }

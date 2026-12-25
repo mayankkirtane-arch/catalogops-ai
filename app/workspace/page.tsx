@@ -12,6 +12,7 @@ import { WooPanel } from "./woo-panel";
 import { providerSetup } from "./provider-api";
 import { AgencyDashboard } from "./agency-dashboard";
 import { ActivityInbox } from "./activity-inbox";
+import { WorkspaceOnboarding } from "./workspace-onboarding";
 import type { ActivityFilter } from "./activity-data";
 
 export const metadata: Metadata = { title: "Shared agency workspace | CatalogOps AI", robots: { index: false, follow: false } };
@@ -89,6 +90,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <h1>Shared agency workspace</h1>
       <div className="actions"><p>{user.email}</p>{agency && <a href="#team">{agency.name} · {role} · Team ({team.length})</a>}<a href="#join">Join agency</a>{agency && <Link href="#needs-attention">Needs attention ({attentionCount})</Link>}<Link href="#activity">Activity {unreadActivity>0&&`· ${unreadActivity} unread`}</Link><SignOutButton /><Link href="/clients">Browser-only projects</Link></div>
     </header>
+    <WorkspaceOnboarding agency={agency?.id} client={selected?.id} clientName={selected?.name} role={role}
+      hasCatalog={Boolean(currentDraft)} hasFeed={monitors.length>0} hasReport={reports.length>0}
+      hasConnection={connections.length>0 || Boolean(wooConnection)} />
     {agency && selected && <nav className="workspace-section-nav" aria-label="Client sections">
       <strong>{selected.name}</strong>
       <a href="#monitoring">Feeds</a>
@@ -155,7 +159,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     </section>}
     {agency&&<ActivityInbox agency={agency.id} client={selected?.id} events={activity} unread={unreadActivity} filter={activityFilter} unreadOnly={unreadOnly}/>}
     <div className="client-workspace">
-      <section className="workspace-card">
+      <section className="workspace-card" id="agency-setup">
         <h2>Agencies</h2>
         <ul className="client-list">{agencies.map(({ id, name }) => <li key={id}>
           <Link href={`/workspace?agency=${id}`} aria-current={id === agency?.id ? "page" : undefined}>{name}</Link>
@@ -168,7 +172,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
           <label>Invitation code<input name="token" required maxLength={36} /></label>
         </WorkspaceForm>
         {agency && <>
-          <h2>Clients</h2>
+          <h2 id="client-setup">Clients</h2>
           <ul className="client-list">{clients.map(({ id, name }) => <li key={id}>
             <Link href={`/workspace?agency=${agency.id}&client=${id}`} aria-current={id === selected?.id ? "page" : undefined}>{name}</Link>
           </li>)}</ul>
